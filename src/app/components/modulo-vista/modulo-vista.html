@@ -1,0 +1,339 @@
+<div class="ufv-hero-container">
+  <div class="ufv-overlay">
+    <!-- 1. ACTIVOS FIJOS -->
+    <ng-container *ngIf="modulo === 'activos'">
+      <header class="ufv-header">
+        <div class="ufv-meta"><span class="ufv-dot"></span><span>vSIAF 2.0 · VI.4</span></div>
+        <h1 class="ufv-title">Activos Fijos</h1>
+        <p class="ufv-subtitle">INCORPORACIONES, APROBACIÓN, REVALÚOS Y BAJAS</p>
+      </header>
+      <main class="ufv-content">
+        <section class="glass-card">
+          <span class="card-label">NUEVA INCORPORACIÓN (ESTADO ELABORADO)</span>
+          <div class="form-grid">
+            <input [(ngModel)]="nuevoActivo.codigo" placeholder="Código (Ej: UATF-002)" class="minimal-input" />
+            <input [(ngModel)]="nuevoActivo.descripcion" placeholder="Descripción del bien" class="minimal-input" />
+            <select [(ngModel)]="nuevoActivo.estadoActivo" class="minimal-input">
+              <option>Bueno</option><option>Regular</option><option>Malo</option>
+            </select>
+            <input type="number" [(ngModel)]="nuevoActivo.costoInicial" placeholder="Costo Inicial (Bs)" class="minimal-input" />
+            <input type="date" [(ngModel)]="nuevoActivo.fechaIncorp" class="minimal-input" />
+            <button class="btn-solid" (click)="agregarActivo()">Registrar Activo</button>
+          </div>
+        </section>
+
+        <div *ngIf="mensaje" class="info-toast">{{ mensaje }}</div>
+
+        <section class="glass-card table-card">
+          <table class="minimal-table">
+            <thead>
+              <tr><th>CÓDIGO</th><th>DESCRIPCIÓN</th><th>ESTADO BIEN</th><th>COSTO (Bs)</th><th>INSTANCIA</th><th class="text-right">ACCIONES</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let a of activos; let i = index">
+                <td class="id-col">{{ a.codigo }}</td>
+                <td>{{ a.descripcion }}</td>
+                <td>{{ a.estadoActivo }}</td>
+                <td class="indice-col">{{ a.costoInicial | number:'1.2-2' }}</td>
+                <td><span class="badge" [class.ok]="a.estadoRegistro === 'APROBADO'">{{ a.estadoRegistro }}</span></td>
+                <td class="actions-col">
+                  <button *ngIf="a.estadoRegistro === 'ELABORADO'" class="btn-action edit" (click)="aprobarActivo(a)">Aprobar</button>
+                  <button class="btn-action delete" (click)="eliminarActivo(i)">Eliminar</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </ng-container>
+
+    <!-- 2. GRUPOS Y AUXILIARES -->
+    <ng-container *ngIf="modulo === 'grupos'">
+      <header class="ufv-header">
+        <div class="ufv-meta"><span class="ufv-dot"></span><span>vSIAF 2.0 · D.S. 24051</span></div>
+        <h1 class="ufv-title">Grupos y Auxiliares</h1>
+        <p class="ufv-subtitle">CLASIFICADOR CONTABLE Y VIDA ÚTIL DE ACTIVOS FIJOS</p>
+      </header>
+      <main class="ufv-content">
+        <section class="glass-card">
+          <span class="card-label">SELECCIONAR GRUPO CONTABLE</span>
+          <div class="form-grid">
+            <select [(ngModel)]="grupoSeleccionado" class="minimal-input">
+              <option *ngFor="let g of gruposContables" [ngValue]="g">{{ g.codigo }} - {{ g.nombre }} ({{ g.vidaUtil }} años)</option>
+            </select>
+            <input [(ngModel)]="nuevoAuxiliar" placeholder="Nuevo nombre de auxiliar..." class="minimal-input" />
+            <button class="btn-solid" (click)="agregarAuxiliar()">Agregar Auxiliar</button>
+          </div>
+        </section>
+        <div *ngIf="mensaje" class="info-toast">{{ mensaje }}</div>
+        <section class="glass-card table-card">
+          <table class="minimal-table">
+            <thead><tr><th>CÓDIGO</th><th>NOMBRE AUXILIAR ({{ grupoSeleccionado.nombre }})</th><th class="text-right">ACCIONES</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let aux of grupoSeleccionado.auxiliares; let i = index">
+                <td class="id-col">{{ i + 1 }}</td>
+                <td>{{ aux }}</td>
+                <td class="actions-col"><button class="btn-action delete" (click)="eliminarAuxiliar(i)">Eliminar</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </ng-container>
+
+    <!-- 3. OFICINAS Y RESPONSABLES -->
+    <ng-container *ngIf="modulo === 'oficinas'">
+      <header class="ufv-header">
+        <div class="ufv-meta"><span class="ufv-dot"></span><span>vSIAF 2.0 · VI.2</span></div>
+        <h1 class="ufv-title">Oficinas y Responsables</h1>
+        <p class="ufv-subtitle">ESTRUCTURA ORGANIZACIONAL Y CUSTODIA DE BIENES</p>
+      </header>
+      <main class="ufv-content">
+        <div class="ufv-grid">
+          <section class="glass-card">
+            <span class="card-label">OFICINAS</span>
+            <div class="form-grid">
+              <select [(ngModel)]="oficinaActiva" class="minimal-input">
+                <option *ngFor="let o of oficinas" [ngValue]="o">{{ o.codigo }} - {{ o.nombre }} ({{ o.estado }})</option>
+              </select>
+              <button class="btn-ghost" (click)="toggleEstado(oficinaActiva)">Activar / Inactivar</button>
+            </div>
+            <div class="form-grid" style="margin-top: 0.75rem;">
+              <input [(ngModel)]="nuevaOficina.nombre" placeholder="Nueva oficina" class="minimal-input" />
+              <button class="btn-solid" (click)="agregarOficina()">Crear Oficina</button>
+            </div>
+          </section>
+          <section class="glass-card">
+            <span class="card-label">NUEVO RESPONSABLE EN {{ oficinaActiva.nombre | uppercase }}</span>
+            <div class="form-grid">
+              <input [(ngModel)]="nuevoResponsable.nombre" placeholder="Nombre completo" class="minimal-input" />
+              <input [(ngModel)]="nuevoResponsable.cargo" placeholder="Cargo" class="minimal-input" />
+              <input [(ngModel)]="nuevoResponsable.ci" placeholder="C.I." class="minimal-input" />
+              <select [(ngModel)]="nuevoResponsable.expedido" class="minimal-input">
+                <option>PT</option><option>LP</option><option>CB</option><option>SC</option><option>OR</option><option>CH</option>
+              </select>
+              <button class="btn-solid" (click)="agregarResponsable()">Agregar</button>
+            </div>
+          </section>
+        </div>
+        <div *ngIf="mensaje" class="info-toast">{{ mensaje }}</div>
+        <section class="glass-card table-card">
+          <table class="minimal-table">
+            <thead><tr><th>COD</th><th>RESPONSABLE</th><th>CARGO</th><th>C.I.</th><th>ESTADO</th><th class="text-right">ACCIÓN</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let r of oficinaActiva.responsables">
+                <td class="id-col">{{ r.codigo }}</td>
+                <td>{{ r.nombre }}</td>
+                <td>{{ r.cargo }}</td>
+                <td>{{ r.ci }} {{ r.expedido }}</td>
+                <td><span class="badge" [class.ok]="r.estado === 'ACTIVO'">{{ r.estado }}</span></td>
+                <td class="actions-col"><button class="btn-action edit" (click)="toggleEstado(r)">Cambiar Estado</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </ng-container>
+
+    <!-- 4. GENERAR REPORTES -->
+    <ng-container *ngIf="modulo === 'reportes'">
+      <header class="ufv-header">
+        <div class="ufv-meta"><span class="ufv-dot"></span><span>vSIAF 2.0 · VI.8</span></div>
+        <h1 class="ufv-title">Generar Reportes</h1>
+        <p class="ufv-subtitle">17 REPORTES OFICIALES DE INVENTARIO, BAJAS Y UFV</p>
+      </header>
+      <main class="ufv-content">
+        <section class="glass-card">
+          <span class="card-label">PARÁMETROS DEL REPORTE</span>
+          <div class="form-grid">
+            <select [(ngModel)]="filtroReporte.seleccionado" class="minimal-input">
+              <option *ngFor="let rep of reportesOficiales">{{ rep }}</option>
+            </select>
+            <input type="number" [(ngModel)]="filtroReporte.anioInicio" placeholder="Año Inicio" class="minimal-input" />
+            <input type="number" [(ngModel)]="filtroReporte.anioFin" placeholder="Año Fin" class="minimal-input" />
+            <select [(ngModel)]="filtroReporte.destino" class="minimal-input">
+              <option>Pantalla</option><option>Excel</option><option>Impresora (PDF)</option>
+            </select>
+            <button class="btn-solid" (click)="generarReporte()">Generar Reporte</button>
+          </div>
+        </section>
+
+        <div *ngIf="mensaje" class="info-toast">{{ mensaje }}</div>
+
+        <!-- Vista previa real del reporte -->
+        <section *ngIf="reporteGenerado" class="glass-card table-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:0.75rem 0;flex-wrap:wrap;gap:0.5rem;">
+            <span class="card-label" style="margin:0;">
+              {{ reporteGenerado.titulo | uppercase }} · {{ reporteGenerado.fecha }}
+            </span>
+            <div style="display:flex;gap:0.5rem;">
+              <button class="btn-ghost" (click)="exportarReporteExcel(reporteGenerado)">Descargar Excel</button>
+              <button class="btn-solid" (click)="imprimirReportePdf(reporteGenerado)">Imprimir / PDF</button>
+            </div>
+          </div>
+          <table class="minimal-table">
+            <thead>
+              <tr>
+                <th *ngFor="let col of reporteGenerado.columnas">{{ col }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let fila of reporteGenerado.filas">
+                <td *ngFor="let celda of fila">{{ celda }}</td>
+              </tr>
+              <tr *ngIf="reporteGenerado.filas.length === 0">
+                <td [attr.colspan]="reporteGenerado.columnas.length" style="text-align:center;padding:1.5rem;">
+                  No hay registros para el período seleccionado.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </ng-container>
+
+    <!-- 5. ADMINISTRADORES -->
+    <ng-container *ngIf="modulo === 'admin'">
+      <header class="ufv-header">
+        <div class="ufv-meta"><span class="ufv-dot"></span><span>vSIAF 2.0 · VI.5</span></div>
+        <h1 class="ufv-title">Administradores</h1>
+        <p class="ufv-subtitle">CIERRE DE GESTIÓN, SEGURIDAD, RE-INDEXACIÓN Y UFV</p>
+      </header>
+      <main class="ufv-content">
+        <div class="ufv-grid">
+          <section class="glass-card">
+            <span class="card-label">CIERRE DE GESTIÓN (VIGENTE: {{ gestionActual }})</span>
+            <p class="module-desc">Gestiones cerradas: {{ gestionesCerradas.join(', ') }}</p>
+            <div class="form-grid">
+              <button class="btn-solid" (click)="cerrarGestion()">Cerrar Gestión {{ gestionActual }}</button>
+              <button class="btn-ghost" (click)="irAUfv()">Abrir Índices UFV (Backend)</button>
+              <button class="btn-ghost" (click)="mensaje = 'Base de datos re-indexada correctamente.'">Re-indexar BD</button>
+            </div>
+          </section>
+          <section class="glass-card">
+            <span class="card-label">SEGURIDAD · CREAR USUARIO</span>
+            <div class="form-grid">
+              <input [(ngModel)]="nuevoUsuario.usuario" placeholder="Usuario" class="minimal-input" />
+              <input [(ngModel)]="nuevoUsuario.nombre" placeholder="Nombre completo" class="minimal-input" />
+              <select [(ngModel)]="nuevoUsuario.tipo" class="minimal-input">
+                <option>Operador</option><option>Administrador</option>
+              </select>
+              <button class="btn-solid" (click)="agregarUsuario()">Guardar Usuario</button>
+            </div>
+          </section>
+        </div>
+        <div *ngIf="mensaje" class="info-toast">{{ mensaje }}</div>
+        <section class="glass-card table-card">
+          <table class="minimal-table">
+            <thead><tr><th>USUARIO</th><th>NOMBRE COMPLETO</th><th>TIPO DE USUARIO</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let u of usuarios">
+                <td class="id-col">{{ u.usuario }}</td><td>{{ u.nombre }}</td><td>{{ u.tipo }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </ng-container>
+
+    <!-- 6. RESPALDOS BD -->
+    <ng-container *ngIf="modulo === 'respaldos'">
+      <header class="ufv-header">
+        <div class="ufv-meta"><span class="ufv-dot"></span><span>vSIAF 2.0 · VI.6</span></div>
+        <h1 class="ufv-title">Respaldos BD</h1>
+        <p class="ufv-subtitle">ADMINISTRACIÓN DE COPIAS DE SEGURIDAD (.ZIP Y .GTZ)</p>
+      </header>
+      <main class="ufv-content">
+        <section class="glass-card">
+          <span class="card-label">GENERAR O IMPORTAR RESPALDO</span>
+          <div class="form-grid">
+            <input [(ngModel)]="nuevoBackup.nombre" placeholder="Nombre (Ej: VSIAF_NOV2026)" class="minimal-input" />
+            <input [(ngModel)]="nuevoBackup.descripcion" placeholder="Descripción referencial" class="minimal-input" />
+            <button class="btn-solid" (click)="crearBackup()">Respaldar</button>
+            <label class="btn-ghost" style="cursor:pointer;">
+              Copiar de...
+              <input type="file" accept=".json" (change)="importarBackup($event)" hidden />
+            </label>
+          </div>
+        </section>
+        <div *ngIf="mensaje" class="info-toast">{{ mensaje }}</div>
+        <section class="glass-card table-card">
+          <table class="minimal-table">
+            <thead>
+              <tr><th>ARCHIVO</th><th>FECHA</th><th>USUARIO</th><th>DESCRIPCIÓN</th><th class="text-right">ACCIONES</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let b of backups; let i = index">
+                <td class="id-col">{{ b.archivo }}</td>
+                <td>{{ b.fecha }}</td>
+                <td>{{ b.usuario }}</td>
+                <td>{{ b.descripcion }}</td>
+                <td class="actions-col">
+                  <button class="btn-action edit" (click)="restaurarBackup(b)">Restaurar</button>
+                  <button class="btn-action edit" (click)="descargarBackup(b)">Copiar a...</button>
+                  <button class="btn-action delete" (click)="eliminarBackup(i)">Borrar</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </ng-container>
+   
+    <!-- 7. ADMINISTRAR UNIDAD -->
+    <ng-container *ngIf="modulo === 'unidad'">
+      <header class="ufv-header">
+        <div class="ufv-meta"><span class="ufv-dot"></span><span>vSIAF 2.0 · VI.1</span></div>
+        <h1 class="ufv-title">Administrar Unidad</h1>
+        <p class="ufv-subtitle">UNIDADES ADMINISTRATIVAS DE LA ENTIDAD (UATF)</p>
+      </header>
+      <main class="ufv-content">
+        <section class="glass-card">
+          <span class="card-label">REGISTRAR UNIDAD ADMINISTRATIVA</span>
+          <div class="form-grid">
+            <input [(ngModel)]="nuevaUnidad.codigo" placeholder="Código (Ej: 025)" class="minimal-input" />
+            <input [(ngModel)]="nuevaUnidad.descripcion" placeholder="Descripción" class="minimal-input" />
+            <input [(ngModel)]="nuevaUnidad.ciudad" placeholder="Ciudad" class="minimal-input" />
+            <button class="btn-solid" (click)="agregarUnidad()">Grabar Unidad</button>
+          </div>
+        </section>
+        <div *ngIf="mensaje" class="info-toast">{{ mensaje }}</div>
+        <section class="glass-card table-card">
+          <table class="minimal-table">
+            <thead><tr><th>UNIDAD</th><th>DESCRIPCIÓN</th><th>CIUDAD</th><th class="text-right">ACCIÓN</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let u of unidades">
+                <td class="id-col">{{ u.codigo }}</td><td>{{ u.descripcion }}</td><td>{{ u.ciudad }}</td>
+                <td class="actions-col">
+                  <button class="btn-action edit" (click)="seleccionarUnidad(u)">{{ u.activa ? 'Activa ✓' : 'Seleccionar' }}</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </ng-container>
+
+    <!-- 8. LOCALIZACIÓN BD -->
+    <ng-container *ngIf="modulo === 'localizacion'">
+      <header class="ufv-header">
+        <div class="ufv-meta"><span class="ufv-dot"></span><span>vSIAF 2.0 · VI.7</span></div>
+        <h1 class="ufv-title">Localización BD</h1>
+        <p class="ufv-subtitle">CONFIGURACIÓN MULTIUSUARIO Y DIRECTORIO DE BASE DE DATOS</p>
+      </header>
+      <main class="ufv-content">
+        <section class="glass-card">
+          <span class="card-label">DIRECTORIO DE BASE DE DATOS (LOCAL O RED)</span>
+          <div class="form-grid">
+            <input [(ngModel)]="directorioBD" class="minimal-input" />
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.88rem;color:#0f2540;">
+              <input type="checkbox" [(ngModel)]="modoRed" /> Carpeta compartida RED (DBFS_RED)
+            </label>
+            <button class="btn-solid" (click)="guardarLocalizacion()">Grabar Directorio</button>
+          </div>
+        </section>
+        <div *ngIf="mensaje" class="info-toast">{{ mensaje }}</div>
+      </main>
+    </ng-container>
+  </div>
+</div>

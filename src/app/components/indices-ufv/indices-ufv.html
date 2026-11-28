@@ -1,0 +1,87 @@
+<div class="ufv-hero-container">
+  <div class="ufv-overlay">
+    <!-- Encabezado estilo editorial minimalista -->
+    <header class="ufv-header">
+      <div class="ufv-meta">
+        <span class="ufv-dot"></span>
+        <span>vSIAF · BANCO CENTRAL DE BOLIVIA</span>
+      </div>
+      <h1 class="ufv-title">Índices UFV</h1>
+      <p class="ufv-subtitle">
+        ADMINISTRACIÓN Y CONSULTA DE UNIDADES DE FOMENTO DE VIVIENDA — BOLIVIA
+      </p>
+    </header>
+
+    <!-- Panel principal con efecto cristal -->
+    <main class="ufv-content">
+      <!-- Barra superior: Buscador + Formulario -->
+      <div class="ufv-grid">
+        <!-- Tarjeta de Búsqueda -->
+        <section class="glass-card">
+          <span class="card-label">CONSULTAR POR FECHA</span>
+          <div class="input-group">
+            <input type="date" [(ngModel)]="fechaBusqueda" class="minimal-input" />
+            <button class="btn-solid" (click)="buscar()">Buscar</button>
+            <button class="btn-ghost" (click)="verTodo()">Ver Todo</button>
+          </div>
+        </section>
+
+        <!-- Tarjeta de Registro / Edición -->
+        <section class="glass-card">
+          <span class="card-label">
+            {{ editandoId ? 'MODIFICAR REGISTRO' : 'NUEVO ÍNDICE UFV' }}
+          </span>
+          <div class="input-group">
+            <input type="date" [(ngModel)]="ufvForm.fecha" class="minimal-input" />
+            <input
+              type="number"
+              step="0.00001"
+              [(ngModel)]="ufvForm.indice"
+              placeholder="Ej: 2.54321"
+              class="minimal-input"
+            />
+            <button class="btn-solid" (click)="guardar()">
+              {{ editandoId ? 'Actualizar' : 'Guardar' }}
+            </button>
+            <button *ngIf="editandoId" class="btn-ghost" (click)="cancelarEdicion()">
+              Cancelar
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Mensaje de estado / error -->
+      <div *ngIf="mensaje" class="ufv-alert">
+        {{ mensaje }}
+      </div>
+
+      <!-- Tabla minimalista -->
+      <section class="glass-card table-card">
+        <table class="minimal-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>FECHA</th>
+              <th>ÍNDICE UFV</th>
+              <th class="text-right">ACCIONES</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of listaUfv">
+              <td class="id-col">#{{ item.id }}</td>
+              <td>{{ item.fecha }}</td>
+              <td class="indice-col">{{ item.indice }}</td>
+              <td class="actions-col">
+                <button class="btn-action edit" (click)="editar(item)">Editar</button>
+                <button class="btn-action delete" (click)="eliminar(item.id)">Eliminar</button>
+              </td>
+            </tr>
+            <tr *ngIf="listaUfv.length === 0">
+              <td colspan="4" class="empty-state">No hay registros disponibles.</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+</div>
