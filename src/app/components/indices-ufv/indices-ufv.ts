@@ -1,92 +1,121 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { UfvService, IndiceUfv } from '../../services/ufv'; // Si tu archivo se llama ufv.ts, cámbialo a '../../services/ufv'
+import { Router } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
 
 @Component({
   selector: 'app-indices-ufv',
   standalone: true,
   imports: [CommonModule, FormsModule],
-  templateUrl: './indices-ufv.html', // Si tu archivo se llama indices-ufv.html, cámbialo aquí
-  styleUrls: ['./indices-ufv.scss']   // Si tu archivo se llama indices-ufv.css, cámbialo aquí
+  templateUrl: './indices-ufv.html',
+  styleUrl: './indices-ufv.scss'
 })
-export class IndicesUfvComponent implements OnInit {
-  listaUfv: IndiceUfv[] = [];
-  fechaBusqueda: string = '';
-  mensaje: string = '';
+export class IndicesUfv {
+  private http = inject(HttpClient);
+  private router = inject(Router);
 
-  ufvForm: IndiceUfv = { fecha: '', indice: 0 };
-  editandoId: number | null = null;
+  dia = 0;
+  mes = 0;
+  anio = 0;
+  indiceEncontrado = 0;
+  mostrarTabla = false;
+  mensaje = '';
 
-  constructor(private ufvService: UfvService) {}
+  listaUfv: { id: number; fecha: string; valor: number }[] = [
+    { id: 1, fecha: '2026-12-03', valor: 2.35998 },
+    { id: 2, fecha: '2026-12-04', valor: 2.36015 }
+  ];
 
-  ngOnInit(): void {
-    this.verTodo();
+  buscarUfv(): void {
+    this.mensaje = '';
+    if (!this.dia || !this.mes || !this.anio) {
+      this.indiceEncontrado = 0;
+      this.mensaje = 'Ingrese DIA, MES y AÑO para buscar.';
+      return;
+    }
+    const fechaBuscada = `${this.anio}-${String(this.mes).padStart(2, '0')}-${String(this.dia).padStart(2, '0')}`;
+    const encontrado = this.listaUfv.find((u) => u.fecha === fechaBuscada);
+    if (encontrado) {
+      this.indiceEncontrado = encontrado.valor;
+    } else {
+      this.indiceEncontrado = 0;
+      this.mensaje = `No se encontró UFV para la fecha ${fechaBuscada}.`;
+    }
   }
 
   verTodo(): void {
+    this.mostrarTabla = !this.mostrarTabla;
     this.mensaje = '';
-    this.fechaBusqueda = '';
-    this.ufvService.listarTodos().subscribe({
-      next: (datos) => (this.listaUfv = datos),
-      error: () => (this.mensaje = 'Error al conectar con el servidor.')
-    });
   }
 
-  buscar(): void {
-    if (!this.fechaBusqueda) return;
-    this.mensaje = '';
-    this.ufvService.buscarPorFecha(this.fechaBusqueda).subscribe({
-      next: (dato) => (this.listaUfv = [dato]),
-      error: () => {
-        this.listaUfv = [];
-        this.mensaje = 'No se encontró índice UFV para esa fecha.';
-      }
-    });
+  seleccionarUfv(item: { id: number; fecha: string; valor: number }): void {
+    const [a, m, d] = item.fecha.split('-');
+    this.anio = Number(a);
+    this.mes = Number(m);
+    this.dia = Number(d);
+    this.indiceEncontrado = item.valor;
   }
 
-  guardar(): void {
-    if (!this.ufvForm.fecha || this.ufvForm.indice <= 0) {
-      this.mensaje = 'Completa la fecha y un índice válido.';
+  imprimirUfv(): void {
+    window.print();
+  }
+
+  salir(): void {
+    this.router.navigateByUrl('/administradores');
+  }
+  validarUfv(fecha: string, valor: number): string | null {
+    if (!fecha) return 'La fecha es obligatoria.';
+    if (this.listaUfv.some((u) => u.fecha === fecha)) {
+      return `Error de duplicidad (409): Ya existe un índice UFV registrado para la fecha ${fecha}.`;
+    }
+    const regex5Dec = /^\d+(\.\d{1,5})?$/;
+    if (!valor || valor <= 0 || !regex5Dec.test(String(valor))) {
+      return 'El índice UFV debe ser un número positivo con un máximo de 5 decimales (ej: 2.35998).';
+    }
+    return null;
+  }
+  guardarNuevaUfv(fecha: string, valorTexto: string | number): void {
+    const fechaLimpia = String(fecha || '').trim();
+    const valorStr = String(valorTexto ?? '').trim().replace(',', '.');
+
+    if (!fechaLimpia) {
+      alert('La fecha del índice UFV es obligatoria.');
       return;
     }
 
-    if (this.editandoId !== null) {
-      this.ufvService.actualizar(this.editandoId, this.ufvForm).subscribe({
-        next: () => {
-          this.cancelarEdicion();
-          this.verTodo();
-        },
-        error: () => (this.mensaje = 'Error al actualizar el registro.')
-      });
-    } else {
-      this.ufvService.crear(this.ufvForm).subscribe({
-        next: () => {
-          this.ufvForm = { fecha: '', indice: 0 };
-          this.verTodo();
-        },
-        error: () => (this.mensaje = 'Error al guardar (verifica que la fecha no esté duplicada).')
-      });
+    // 1. Evitar duplicidad local (previene Error 409)
+    const yaExiste = this.listaUfv.some((u: any) => u.fecha === fechaLimpia);
+    if (yaExiste) {
+      alert(`Error de duplicidad (409): Ya existe un índice UFV registrado para la fecha ${fechaLimpia}.`);
+      return;
     }
-  }
 
-  editar(item: IndiceUfv): void {
-    this.editandoId = item.id ?? null;
-    this.ufvForm = { fecha: item.fecha, indice: item.indice };
-  }
-
-  cancelarEdicion(): void {
-    this.editandoId = null;
-    this.ufvForm = { fecha: '', indice: 0 };
-  }
-
-  eliminar(id?: number): void {
-    if (!id) return;
-    if (confirm('¿Seguro que deseas eliminar este índice UFV?')) {
-      this.ufvService.eliminar(id).subscribe({
-        next: () => this.verTodo(),
-        error: () => (this.mensaje = 'Error al eliminar el registro.')
-      });
+    // 2. Validar máximo 5 decimales exactos (ej: 2.35998)
+    const regex5Decimales = /^\d+(\.\d{1,5})?$/;
+    const valorNum = Number(valorStr);
+    if (!regex5Decimales.test(valorStr) || isNaN(valorNum) || valorNum <= 0) {
+      alert('El índice UFV debe ser un número positivo con un máximo de 5 decimales (ej: 2.35998).');
+      return;
     }
+
+    // 3. Envío seguro al backend (maneja 409 si otro usuario lo creó)
+    this.http.post<any>('https://vsiaf-backend-examenfinal.onrender.com/api/ufv', {
+      fecha: fechaLimpia,
+      indice: valorNum
+    }).subscribe({
+      next: (creado) => {
+        this.listaUfv.unshift(creado);
+        this.mensaje = `Índice UFV ${valorNum.toFixed(5)} registrado para el ${fechaLimpia}.`;
+      },
+      error: (err) => {
+        if (err?.status === 409) {
+          alert(`ERROR 409: La fecha ${fechaLimpia} ya está registrada en el servidor.`);
+        } else {
+          alert('No se pudo guardar el índice UFV. Verifique los datos e intente nuevamente.');
+        }
+      }
+    });
   }
 }
+

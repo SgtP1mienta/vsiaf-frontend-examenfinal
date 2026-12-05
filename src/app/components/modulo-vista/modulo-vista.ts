@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
+import { GRUPOS_CONTABLES_VSIAF, ORGANISMOS_FINANCIADORES, PROCEDENCIAS_CI } from '../../core/data/vsiaf-catalogos';
 
 interface ReporteGenerado {
   titulo: string;
@@ -28,113 +29,1896 @@ export class ModuloVistaComponent implements OnInit {
   modulo = '';
   mensaje = '';
 
-  // 1. ACTIVOS FIJOS
-  activos = [
-    {
-      codigo: 'UATF-001',
-      descripcion: 'Sillón Ejecutivo Giratorio Rodante Hidráulico',
-      grupo: 'Muebles y Enseres de Oficina',
-      auxiliar: 'SILLÓN',
-      oficina: 'Dirección de Carrera',
-      responsable: 'Ing. Ditmar Castro',
-      estadoActivo: 'Bueno',
-      orgFinanciador: '111 - Tesoro General de la Nación',
-      costoInicial: 1380,
-      fechaIncorp: '2026-03-10',
-      estadoRegistro: 'APROBADO' as 'ELABORADO' | 'APROBADO'
+    posVentanaUnidad = { x: 0, y: 0 };
+
+  iniciarArrastreVentana(event: MouseEvent): void {
+    event.preventDefault();
+    const startX = event.clientX - this.posVentanaUnidad.x;
+    const startY = event.clientY - this.posVentanaUnidad.y;
+
+    const onMouseMove = (e: MouseEvent) => {
+      this.posVentanaUnidad = {
+        x: e.clientX - startX,
+        y: e.clientY - startY
+      };
+    };
+
+    const onMouseUp = () => {
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    };
+
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+  }
+  // --- 6. OPERACIONES AVANZADAS DE ACTIVOS FIJOS (Manual págs. 27-29) ---
+  motivosBaja = [
+    'Disposición definitiva de bienes',
+    'Hurto, robo o pérdida fortuita',
+    'Mermas',
+    'Siniestros',
+    'ERROR DE TRANSCRIPCION'
+  ];
+
+  historialTransferencias: any[] = [];
+  historialRevaluos: any[] = [];
+  historialBajas: any[] = [];
+
+  // A) Transferencia de Activo Fijo (entre oficinas/responsables o entre unidades)
+  transferirActivoSeguro(
+    activo: any,
+    destino: { nuevaUnidad?: string; nuevaOficinaCodigo: number; nuevoResponsableCodigo: number; nuevoAuxiliarCodigo?: number }
+  ): boolean {
+    if (!activo) return false;
+    if (activo.estadoRegistro === 'BAJA') {
+      alert('No se puede transferir un activo que ya fue dado de BAJA.');
+      return false;
     }
+    if (!destino.nuevaOficinaCodigo || !destino.nuevoResponsableCodigo) {
+      alert('Debe seleccionar la Nueva Oficina y el Nuevo Responsable.');
+      return false;
+    }
+
+    const cambiaUnidad = destino.nuevaUnidad && destino.nuevaUnidad !== activo.unidadCodigo;
+    if (cambiaUnidad && !destino.nuevoAuxiliarCodigo) {
+      alert('Al transferir entre Unidades Administrativas, debe seleccionar el Auxiliar Contable.');
+      return false;
+    }
+
+    // Registrar historial para Rep. 8 (Reporte de Transferencia de Activos)
+    this.historialTransferencias.unshift({
+      fecha: new Date().toLocaleDateString('es-BO'),
+      codigoActivo: activo.codigo,
+      descripcion: activo.descripcion,
+      unidadAnterior: activo.unidadCodigo || '',
+      oficinaAnterior: activo.oficinaCodigo,
+      responsableAnterior: activo.responsableCodigo,
+      unidadNueva: destino.nuevaUnidad || activo.unidadCodigo || '',
+      oficinaNueva: destino.nuevaOficinaCodigo,
+      responsableNuevo: destino.nuevoResponsableCodigo
+    });
+
+    if (cambiaUnidad) {
+      activo.unidadCodigo = destino.nuevaUnidad;
+      activo.auxiliarCodigo = destino.nuevoAuxiliarCodigo;
+    }
+    activo.oficinaCodigo = Number(destino.nuevaOficinaCodigo);
+    activo.responsableCodigo = Number(destino.nuevoResponsableCodigo);
+
+    this.guardarDatos();
+    this.mensaje = `Activo "${activo.codigo}" transferido correctamente.`;
+    return true;
+  }
+
+  // B) Revalúo Técnico (Manual págs. 27-28)
+  revaluarActivoSeguro(
+    activo: any,
+    datos: { fechaRevaluo: string; nuevoCosto: number; nuevaVidaUtil: number; disposicionRespaldo: string; motivo: string; ufvActual: number }
+  ): boolean {
+    if (!activo) return false;
+    if (activo.estadoRegistro !== 'APROBADO') {
+      alert('Solo se puede aplicar Revalúo Técnico a activos en estado APROBADO.');
+      return false;
+    }
+    if (!datos.fechaRevaluo) {
+      alert('La fecha de revalúo técnico es obligatoria.');
+      return false;
+    }
+    if (!datos.nuevoCosto || Number(datos.nuevoCosto) <= 0) {
+      alert('El NUEVO COSTO debe ser mayor a 0.');
+      return false;
+    }
+    if (!datos.nuevaVidaUtil || Number(datos.nuevaVidaUtil) <= 0) {
+      alert('Los NUEVOS AÑOS DE VIDA ÚTIL deben ser mayores a 0.');
+      return false;
+    }
+    if (!String(datos.disposicionRespaldo || '').trim()) {
+      alert('La DISPOSICIÓN DE RESPALDO legal es obligatoria para el revalúo técnico.');
+      return false;
+    }
+
+    // Guardar historial para "Ver Anteriores" y Rep. 12
+    this.historialRevaluos.unshift({
+      codigoActivo: activo.codigo,
+      descripcion: activo.descripcion,
+      fechaRevaluo: datos.fechaRevaluo,
+      viejoCosto: activo.costoInicial,
+      nuevoCosto: Number(datos.nuevoCosto),
+      vidaUtilAnterior: activo.vidaUtil,
+      nuevaVidaUtil: Number(datos.nuevaVidaUtil),
+      disposicionRespaldo: datos.disposicionRespaldo.trim(),
+      motivo: String(datos.motivo || '').trim(),
+      ufvActual: Number(datos.ufvActual) || 0
+    });
+
+    activo.costoInicial = Number(datos.nuevoCosto);
+    activo.valorActual = Number(datos.nuevoCosto);
+    activo.valorNeto = Number(datos.nuevoCosto);
+    activo.vidaUtil = Number(datos.nuevaVidaUtil);
+    activo.depAcumulada = 0;
+    activo.depGestion = 0;
+    activo.tieneRevaluos = true;
+
+    this.guardarDatos();
+    this.mensaje = `Revalúo técnico aplicado al activo "${activo.codigo}".`;
+    return true;
+  }
+
+  // C) Dar de Baja (D.S. 0181 y Error de Transcripción - Manual págs. 28-29)
+  darDeBajaActivoSeguro(
+    activo: any,
+    datos: { fechaBaja: string; disposicionRespaldo: string; motivo: string; observaciones: string; ufvBaja: number }
+  ): boolean {
+    if (!activo) return false;
+    if (activo.estadoRegistro === 'BAJA') {
+      alert('Este activo ya se encuentra dado de BAJA.');
+      return false;
+    }
+    if (activo.estadoRegistro !== 'APROBADO') {
+      alert('Los activos en estado ELABORADO deben depurarse con el botón Eliminar, no con Dar de Baja.');
+      return false;
+    }
+    if (!datos.fechaBaja) {
+      alert('La fecha de baja es obligatoria.');
+      return false;
+    }
+    if (!datos.motivo) {
+      alert('Debe seleccionar un MOTIVO DE LA BAJA.');
+      return false;
+    }
+
+    if (datos.motivo === 'ERROR DE TRANSCRIPCION') {
+      alert('Este tipo de baja se debe utilizar para depuración de registros erróneos.');
+    } else if (!String(datos.disposicionRespaldo || '').trim()) {
+      alert('La DISPOSICIÓN DE RESPALDO es obligatoria para dar de baja un bien (D.S. 0181).');
+      return false;
+    }
+
+    if (!confirm(`¿Confirma DAR DE BAJA el activo "${activo.codigo}" por motivo: ${datos.motivo}?`)) {
+      return false;
+    }
+
+    // Guardar historial para "Ver Bajas", Rep. 9 y Rep. 14
+    this.historialBajas.unshift({
+      codigoActivo: activo.codigo,
+      descripcion: activo.descripcion,
+      fechaBaja: datos.fechaBaja,
+      disposicionRespaldo: String(datos.disposicionRespaldo || '').trim(),
+      motivo: datos.motivo,
+      observaciones: String(datos.observaciones || '').trim(),
+      ufvBaja: Number(datos.ufvBaja) || 0,
+      valorNetoBaja: activo.valorNeto || 0
+    });
+
+    activo.estadoRegistro = 'BAJA';
+    this.guardarDatos();
+    this.mensaje = `Activo "${activo.codigo}" dado de BAJA (${datos.motivo}).`;
+    return true;
+  }
+
+  // --- 5. ADMINISTRADORES: CIERRE DE GESTIÓN Y SEGURIDAD ---
+  gestionCerradaModoLectura = false;
+  gestionSeleccionadaCambio = '';
+
+  // A) Cierre de Gestión (Manual págs. 31-32)
+  cerrarGestionSeguro(): void {
+    if (this.gestionCerradaModoLectura) {
+      alert('Se encuentra visualizando una GESTIÓN CERRADA. Debe volver a la gestión ACTUAL para operar.');
+      return;
+    }
+
+    if (!confirm('¿Es usted el único usuario del sistema?')) return;
+
+    // Bloqueo obligatorio si existen activos en estado ELABORADO
+    if (!this.puedeCerrarGestion()) return;
+
+    const gestionActual = Number(this.gestionActiva) || new Date().getFullYear();
+    if (!confirm(`¿Está seguro de CERRAR LA GESTIÓN ${gestionActual}?`)) return;
+
+    // 1. Generar respaldo automático SIAF{gestion}.ZIP
+    const nombreBackup = `SIAF${gestionActual}.ZIP`;
+    const ahora = new Date();
+    this.backups = this.backups || [];
+    this.backups.unshift({
+      archivo: nombreBackup,
+      dia: ahora.toLocaleDateString('es-BO'),
+      hora: ahora.toLocaleTimeString('es-BO', { hour12: false }),
+      usuario: 'admin',
+      descripcion: `Cierre automático de gestión ${gestionActual}`,
+      snapshot: this.crearSnapshotActual()
+    });
+
+    // 2. Registrar la gestión cerrada y avanzar a la siguiente
+    this.gestionesDisponibles = this.gestionesDisponibles || [];
+    if (!this.gestionesDisponibles.includes(String(gestionActual))) {
+      this.gestionesDisponibles.unshift(String(gestionActual));
+    }
+
+    this.gestionActiva = String(gestionActual + 1);
+    this.guardarDatos();
+
+    alert(`BACKUP: Respaldo de SIAF${gestionActual} concluido satisfactoriamente.`);
+    this.mensaje = `Gestión ${gestionActual} cerrada. Nueva gestión vigente: ${this.gestionActiva}.`;
+  }
+
+  // B) Cambio de Gestión (Manual págs. 33-35)
+  cambiarGestionSeguro(destino: string): void {
+    if (!destino) {
+      alert('Debe seleccionar una gestión cerrada o ACTUAL.');
+      return;
+    }
+
+    if (!confirm('¿Es usted el único usuario del sistema?')) return;
+
+    const etiqueta = destino === 'ACTUAL' ? 'ACTUAL' : `SIAF${destino}`;
+    if (!confirm(`¿Sobreescribir la base con el backup ${etiqueta}?`)) return;
+
+    if (destino === 'ACTUAL') {
+      this.gestionCerradaModoLectura = false;
+      localStorage.removeItem('vsiaf_gestion_cerrada');
+      this.mensaje = `Retorno a la gestión vigente (${this.gestionActiva}).`;
+    } else {
+      this.gestionCerradaModoLectura = true;
+      localStorage.setItem('vsiaf_gestion_cerrada', destino);
+      this.mensaje = `Visualizando GESTIÓN CERRADA (${destino}) en modo solo lectura.`;
+    }
+
+    alert('Recuperación de datos concluida.\nSe debe reiniciar el sistema.');
+  }
+
+  // C) Seguridad: CRUD de Usuarios (Manual págs. 8 y 40-41)
+  guardarUsuarioSeguro(
+    form: { usuario: string; password: string; nombreCompleto: string; descripcion: string; tipo: 'Administrador' | 'Operador' },
+    esNuevo: boolean
+  ): boolean {
+    const user = String(form.usuario || '').trim();
+    const pass = String(form.password || '').trim();
+    const nombre = String(form.nombreCompleto || '').trim();
+
+    if (!user) {
+      alert('El nombre de USUARIO es obligatorio.');
+      return false;
+    }
+    if (!pass) {
+      alert('La CONTRASEÑA ASIGNADA es obligatoria.');
+      return false;
+    }
+    if (user.toLowerCase() === 'admin' && pass.toLowerCase() === 'admin') {
+      alert('Por seguridad (Manual vSIAF 2.0), debe cambiar la contraseña por defecto del administrador.');
+      return false;
+    }
+    if (!nombre) {
+      alert('El NOMBRE COMPLETO es obligatorio.');
+      return false;
+    }
+
+    this.usuariosSeguridad = this.usuariosSeguridad || [];
+
+    // Anti-duplicidad (evita 409)
+    const existe = this.usuariosSeguridad.some(
+      (u: any) => String(u.usuario).toLowerCase() === user.toLowerCase()
+    );
+    if (esNuevo && existe) {
+      alert(`Error de duplicidad (409): El usuario "${user}" ya existe.`);
+      return false;
+    }
+
+    if (esNuevo) {
+      this.usuariosSeguridad.push({
+        usuario: user,
+        password: pass,
+        nombreCompleto: nombre,
+        descripcion: String(form.descripcion || '').trim(),
+        tipo: form.tipo || 'Operador'
+      });
+      this.mensaje = `Usuario "${user}" (${form.tipo}) creado correctamente.`;
+    } else {
+      const actual = this.usuariosSeguridad.find(
+        (u: any) => String(u.usuario).toLowerCase() === user.toLowerCase()
+      );
+      if (actual) {
+        actual.password = pass;
+        actual.nombreCompleto = nombre;
+        actual.descripcion = String(form.descripcion || '').trim();
+        actual.tipo = form.tipo;
+      }
+      this.mensaje = `Usuario "${user}" actualizado correctamente.`;
+    }
+
+    this.guardarDatos();
+    return true;
+  }
+
+  // --- CRUD ACTIVOS FIJOS (Manual vSIAF 2.0, págs. 24-30) ---
+  guardarActivoSeguro(activoForm: any, esNuevo: boolean): boolean {
+    const error = this.validarActivoFijo(activoForm, esNuevo);
+    if (error) {
+      alert(error);
+      return false;
+    }
+
+    const codLimpio = String(activoForm.codigo).trim().toUpperCase();
+
+    if (esNuevo) {
+      this.activos.push({
+        ...activoForm,
+        codigo: codLimpio,
+        estadoRegistro: 'ELABORADO' // Todo alta nueva nace en ELABORADO
+      });
+      this.mensaje = `Activo fijo "${codLimpio}" registrado en estado ELABORADO.`;
+    } else {
+      const existente = this.activos.find((a: any) => String(a.codigo).toUpperCase() === codLimpio);
+      if (!existente) return false;
+
+      if (existente.estadoRegistro === 'APROBADO') {
+        // Regla Manual pág. 26: en APROBADO solo se permite modificar información literal
+        existente.descripcion = activoForm.descripcion;
+        existente.estadoActivo = activoForm.estadoActivo;
+        existente.observaciones = activoForm.observaciones;
+        existente.rube = activoForm.rube;
+        existente.orgFinanciador = activoForm.orgFinanciador;
+        existente.nroConvenio = activoForm.nroConvenio;
+        this.mensaje = `Datos literales del activo APROBADO "${codLimpio}" actualizados.`;
+      } else {
+        // En ELABORADO se puede modificar todo excepto el código
+        Object.assign(existente, { ...activoForm, codigo: existente.codigo });
+        this.mensaje = `Activo "${codLimpio}" modificado correctamente.`;
+      }
+    }
+
+    this.guardarDatos();
+    return true;
+  }
+
+  aprobarActivoSeguro(activo: any): void {
+    if (!activo || activo.estadoRegistro === 'APROBADO') return;
+
+    const error = this.validarActivoFijo(activo, false);
+    if (error) {
+      alert(`No se puede aprobar el activo:\n${error}`);
+      return;
+    }
+
+    if (!confirm(`¿Confirma APROBAR definitivamente el activo "${activo.codigo}"? Una vez aprobado no podrá eliminarse.`)) {
+      return;
+    }
+
+    activo.estadoRegistro = 'APROBADO';
+    this.guardarDatos();
+    this.mensaje = `Activo "${activo.codigo}" APROBADO oficialmente.`;
+  }
+
+  duplicarActivoSeguro(activoOrigen: any, nuevoCodigo: string): boolean {
+    if (!activoOrigen) return false;
+    const cod = String(nuevoCodigo || '').trim().toUpperCase();
+    if (!cod) {
+      alert('Debe ingresar un Nuevo Código para duplicar el activo.');
+      return false;
+    }
+    if (this.activos.some((a: any) => String(a.codigo).trim().toUpperCase() === cod)) {
+      alert(`Error de duplicidad (409): El código "${cod}" ya existe.`);
+      return false;
+    }
+
+    this.activos.push({
+      ...JSON.parse(JSON.stringify(activoOrigen)),
+      codigo: cod,
+      estadoRegistro: 'ELABORADO'
+    });
+    this.guardarDatos();
+    this.mensaje = `Activo duplicado con código "${cod}" en estado ELABORADO.`;
+    return true;
+  }
+
+  eliminarActivoSeguro(activo: any): void {
+    if (!activo) return;
+    if (!this.puedeEliminarActivo(activo)) return;
+
+    if (!confirm(`¿Está seguro de eliminar el activo "${activo.codigo}" (en estado ELABORADO)?`)) return;
+    this.activos = this.activos.filter((a: any) => a.codigo !== activo.codigo);
+    this.guardarDatos();
+    this.mensaje = `Activo "${activo.codigo}" eliminado correctamente.`;
+  }
+
+  // Catálogos para los selects del HTML (si aún no los expusiste en la clase)
+  organismosFinanciadores = ORGANISMOS_FINANCIADORES;
+  procedenciasCi = PROCEDENCIAS_CI;
+
+  // --- CRUD OFICINAS (Manual vSIAF 2.0, págs. 20-21) ---
+  guardarOficinaSegura(nombre: string, observacion: string, codigoEditar?: number): boolean {
+    const nombreLimpio = String(nombre || '').trim().toUpperCase();
+    if (!nombreLimpio) {
+      alert('El nombre de la Oficina es obligatorio.');
+      return false;
+    }
+
+    const duplicada = this.oficinas.some(
+      (o: any) => String(o.nombre).trim().toUpperCase() === nombreLimpio && o.codigo !== codigoEditar
+    );
+    if (duplicada) {
+      alert(`Error de duplicidad (409): Ya existe una oficina llamada "${nombreLimpio}".`);
+      return false;
+    }
+
+    if (codigoEditar) {
+      const ofi = this.oficinas.find((o: any) => o.codigo === codigoEditar);
+      if (ofi) {
+        ofi.nombre = nombreLimpio;
+        ofi.observacion = String(observacion || '').trim();
+      }
+      this.mensaje = `Oficina "${nombreLimpio}" modificada correctamente.`;
+    } else {
+      const nuevoCod = this.oficinas.length > 0
+        ? Math.max(...this.oficinas.map((o: any) => Number(o.codigo) || 0)) + 1
+        : 1;
+      this.oficinas.push({
+        codigo: nuevoCod,
+        nombre: nombreLimpio,
+        observacion: String(observacion || '').trim(),
+        estado: 'ACTIVO',
+        responsables: []
+      });
+      this.mensaje = `Oficina "${nombreLimpio}" creada con código ${nuevoCod}.`;
+    }
+
+    this.guardarDatos();
+    return true;
+  }
+
+  cambiarEstadoOficinaSeguro(oficina: any, nuevoEstado: 'ACTIVO' | 'INACTIVO'): void {
+    if (!oficina) return;
+    if (nuevoEstado === 'INACTIVO' && !this.puedeInactivarOficina(oficina.codigo)) return;
+
+    oficina.estado = nuevoEstado;
+    this.guardarDatos();
+    this.mensaje = `Oficina "${oficina.nombre}" marcada como ${nuevoEstado}.`;
+  }
+
+  // --- CRUD RESPONSABLES (Manual vSIAF 2.0, pág. 21) ---
+  guardarResponsableSeguro(oficina: any, resp: { nombre: string; cargo: string; ci: string; expedido: string }, codigoEditar?: number): boolean {
+    if (!oficina) {
+      alert('Debe seleccionar una Oficina primero.');
+      return false;
+    }
+
+    const error = this.validarResponsable(resp);
+    if (error) {
+      alert(error);
+      return false;
+    }
+
+    const ciLimpio = String(resp.ci).trim().toUpperCase();
+    const ciDuplicado = (oficina.responsables || []).some(
+      (r: any) => String(r.ci || '').trim().toUpperCase() === ciLimpio && r.codigo !== codigoEditar
+    );
+    if (ciDuplicado) {
+      alert(`Error de duplicidad (409): Ya existe un responsable con el CI "${ciLimpio}" en esta oficina.`);
+      return false;
+    }
+
+    if (codigoEditar) {
+      const r = oficina.responsables.find((x: any) => x.codigo === codigoEditar);
+      if (r) {
+        r.nombre = resp.nombre.trim().toUpperCase();
+        r.cargo = resp.cargo.trim().toUpperCase();
+        r.ci = ciLimpio;
+        r.expedido = resp.expedido;
+      }
+      this.mensaje = `Responsable "${resp.nombre}" actualizado.`;
+    } else {
+      const nuevoCod = oficina.responsables.length > 0
+        ? Math.max(...oficina.responsables.map((r: any) => Number(r.codigo) || 0)) + 1
+        : 1;
+      oficina.responsables.push({
+        codigo: nuevoCod,
+        nombre: resp.nombre.trim().toUpperCase(),
+        cargo: resp.cargo.trim().toUpperCase(),
+        ci: ciLimpio,
+        expedido: resp.expedido,
+        estado: 'ACTIVO'
+      });
+      this.mensaje = `Responsable "${resp.nombre}" registrado correctamente.`;
+    }
+
+    this.guardarDatos();
+    return true;
+  }
+
+  cambiarEstadoResponsableSeguro(resp: any, nuevoEstado: 'ACTIVO' | 'INACTIVO'): void {
+    if (!resp) return;
+    if (nuevoEstado === 'INACTIVO' && !this.puedeInactivarResponsable(resp.codigo)) return;
+
+    resp.estado = nuevoEstado;
+    this.guardarDatos();
+    this.mensaje = `Responsable "${resp.nombre}" marcado como ${nuevoEstado}.`;
+  }
+
+ // 1. ACTIVOS FIJOS
+  activos: any[] = [];
+  activoIdx = -1;
+  modoActivo: 'LECTURA' | 'NUEVO' | 'MODIFICAR' | 'TRANSFERIR' = 'LECTURA';
+
+  estadosBien = ['Bueno', 'Regular', 'Malo'];
+  orgFinanciadores = [
+    { codigo: '111', nombre: '111 - Tesoro General de la Nación (TGN)' },
+    { codigo: '210', nombre: '210 - Recursos Específicos' },
+    { codigo: '220', nombre: '220 - Regalías' },
+    { codigo: '230', nombre: '230 - Otros Recursos Específicos' },
+    { codigo: '311', nombre: '311 - Transferencias TGN' }
   ];
-  nuevoActivo = {
+
+  formActivo: any = this.crearActivoVacio();
+
+  // Modal de Búsqueda
+  mostrarModalBuscarActivo = false;
+  filtroBusqActivo = {
+    grupoCodigo: '',
+    auxiliarCodigo: '',
+    oficinaCodigo: '',
+    responsableCodigo: '',
     codigo: '',
-    descripcion: '',
-    grupo: 'Muebles y Enseres de Oficina',
-    auxiliar: 'ESCRITORIO',
-    oficina: 'Dirección de Carrera',
-    responsable: 'Ing. Ditmar Castro',
-    estadoActivo: 'Bueno',
-    orgFinanciador: '111 - Tesoro General de la Nación',
-    costoInicial: 0,
-    fechaIncorp: '2026-11-27'
+    costo: '',
+    estadoRegistro: ''
   };
+  resultadosBusqActivo: { activo: any; idx: number }[] = [];
+  busqSeleccionadoIdx = -1;
 
-  // 2. GRUPOS Y AUXILIARES
-  gruposContables = [
-    { codigo: 1, nombre: 'EDIFICACIONES', vidaUtil: 40, deprecia: true, actualiza: true, auxiliares: ['EDIFICIO (S)', 'AULAS'] },
-    { codigo: 2, nombre: 'MUEBLES Y ENSERES DE OFICINA', vidaUtil: 10, deprecia: true, actualiza: true, auxiliares: ['ESCRITORIO', 'SILLÓN', 'ESTANTE'] },
-    { codigo: 3, nombre: 'MAQUINARIA EN GENERAL', vidaUtil: 8, deprecia: true, actualiza: true, auxiliares: ['GENERADOR ELÉCTRICO'] },
-    { codigo: 4, nombre: 'EQUIPOS DE COMPUTACIÓN', vidaUtil: 4, deprecia: true, actualiza: true, auxiliares: ['COMPUTADORA DE ESCRITORIO', 'IMPRESORA', 'PROYECTOR'] }
+  crearActivoVacio() {
+    const hoy = new Date();
+    return {
+      codigo: '',
+      codigoAdi: '',
+      incDia: String(hoy.getDate()).padStart(2, '0'),
+      incMes: String(hoy.getMonth() + 1).padStart(2, '0'),
+      incAnio: String(hoy.getFullYear()),
+      ufvIncorporacion: 2.35998,
+      descripcion: '',
+      grupoCodigo: null as number | null,
+      auxiliarCodigo: null as number | null,
+      oficinaCodigo: null as number | null,
+      responsableCodigo: null as number | null,
+      cargo: '',
+      estadoActivo: 'Bueno',
+      observaciones: '',
+      depreciar: true,
+      actualizar: true,
+      estadoRegistro: 'ELABORADO' as 'ELABORADO' | 'APROBADO',
+      idBien: '',
+      orgFinanciador: '111',
+      nroConvenio: '',
+      costoInicial: 0,
+      depAcuInicial: 0,
+      factorActual: 1.0,
+      valorActual: 0,
+      vidaAnios: 0,
+      vidaDias: 0,
+      porcDeprecia: 0,
+      depGestion: 0,
+      depAcumulada: 0,
+      valorNeto: 0,
+      calcDia: String(hoy.getDate()).padStart(2, '0'),
+      calcMes: String(hoy.getMonth() + 1).padStart(2, '0'),
+      calcAnio: String(hoy.getFullYear()),
+      ufvCalculo: 2.35998
+    };
+  }
+
+  get estaEditandoActivo(): boolean {
+    return this.modoActivo !== 'LECTURA';
+  }
+
+  get auxiliaresDelGrupoActivo() {
+    const g = this.gruposContables.find((x: any) => x.codigo == this.formActivo.grupoCodigo);
+    return g ? g.auxiliares : [];
+  }
+
+  get responsablesDeOficinaActiva() {
+    const o = this.oficinas.find((x: any) => x.codigo == this.formActivo.oficinaCodigo);
+    return o ? o.responsables : [];
+  }
+
+  get nombreMesCalculo(): string {
+    const meses = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+    const m = Number(this.formActivo.calcMes) - 1;
+    return meses[m] || '';
+  }
+  guardarAuxiliar(grupo: any, nombreAux: string, codigoEditar?: number): boolean {
+  if (!grupo) {
+    alert('Debe seleccionar un Grupo Contable.');
+    return false;
+  }
+  const nombreLimpio = String(nombreAux || '').trim().toUpperCase();
+  if (!nombreLimpio) {
+    alert('El nombre del auxiliar es obligatorio.');
+    return false;
+  }
+
+  // Anti-duplicidad dentro del mismo grupo (evita 409)
+  const duplicado = (grupo.auxiliares || []).some(
+    (a: any) => a.nombre.trim().toUpperCase() === nombreLimpio && a.codigo !== codigoEditar
+  );
+  if (duplicado) {
+    alert(`Error de duplicidad: El auxiliar "${nombreLimpio}" ya existe en el grupo ${grupo.nombre}.`);
+    return false;
+  }
+
+  if (codigoEditar) {
+    const aux = grupo.auxiliares.find((a: any) => a.codigo === codigoEditar);
+    if (aux) aux.nombre = nombreLimpio;
+    this.mensaje = `Auxiliar "${nombreLimpio}" actualizado correctamente.`;
+  } else {
+    const nuevoCodigo = grupo.auxiliares.length > 0
+      ? Math.max(...grupo.auxiliares.map((a: any) => Number(a.codigo) || 0)) + 1
+      : 1;
+    grupo.auxiliares.push({ codigo: nuevoCodigo, nombre: nombreLimpio });
+    this.mensaje = `Auxiliar "${nombreLimpio}" creado con código ${nuevoCodigo}.`;
+  }
+
+  this.guardarDatos();
+  return true;
+}
+
+eliminarAuxiliarSeguro(grupo: any, codigoAuxiliar: number): void {
+  if (!grupo || !codigoAuxiliar) return;
+  // Regla Manual vSIAF 2.0 (pág. 23): prohibido eliminar si tiene activos relacionados
+  if (!this.puedeEliminarAuxiliar(grupo.codigo, codigoAuxiliar)) return;
+
+  if (!confirm('¿Está seguro de eliminar este auxiliar?')) return;
+  grupo.auxiliares = grupo.auxiliares.filter((a: any) => Number(a.codigo) !== Number(codigoAuxiliar));
+  this.guardarDatos();
+  this.mensaje = 'Auxiliar eliminado correctamente.';
+}
+
+  cargarActivoEnFormulario(idx: number): void {
+    if (idx < 0 || idx >= this.activos.length) {
+      this.activoIdx = -1;
+      this.formActivo = this.crearActivoVacio();
+      return;
+    }
+    this.activoIdx = idx;
+    this.formActivo = { ...this.activos[idx] };
+    this.recalcularActivo();
+  }
+
+  onCambioGrupoActivo(): void {
+    const g = this.gruposContables.find((x: any) => x.codigo == this.formActivo.grupoCodigo);
+    if (g) {
+      this.formActivo.vidaAnios = g.vidaUtil;
+      this.formActivo.porcDeprecia = g.vidaUtil > 0 ? Number((100 / g.vidaUtil).toFixed(2)) : 0;
+      this.formActivo.depreciar = g.deprecia;
+      this.formActivo.actualizar = g.actualiza;
+      this.formActivo.auxiliarCodigo = g.auxiliares.length > 0 ? g.auxiliares[0].codigo : null;
+    }
+    this.recalcularActivo();
+  }
+
+  onCambioOficinaActivo(): void {
+    const lista = this.responsablesDeOficinaActiva;
+    if (lista.length > 0) {
+      this.formActivo.responsableCodigo = lista[0].codigo;
+      this.formActivo.cargo = lista[0].cargo || '';
+    } else {
+      this.formActivo.responsableCodigo = null;
+      this.formActivo.cargo = '';
+    }
+  }
+
+  onCambioResponsableActivo(): void {
+    const r = this.responsablesDeOficinaActiva.find((x: any) => x.codigo == this.formActivo.responsableCodigo);
+    this.formActivo.cargo = r ? r.cargo || '' : '';
+  }
+
+  establecerFechaHoyActivo(): void {
+    const hoy = new Date();
+    this.formActivo.calcDia = String(hoy.getDate()).padStart(2, '0');
+    this.formActivo.calcMes = String(hoy.getMonth() + 1).padStart(2, '0');
+    this.formActivo.calcAnio = String(hoy.getFullYear());
+    this.recalcularActivo();
+  }
+
+  recalcularActivo(): void {
+    const costo = Number(this.formActivo.costoInicial) || 0;
+    const depIni = Number(this.formActivo.depAcuInicial) || 0;
+    const ufvIni = Number(this.formActivo.ufvIncorporacion) || 1;
+    const ufvFin = Number(this.formActivo.ufvCalculo) || ufvIni;
+
+    const factor = this.formActivo.actualizar && ufvIni > 0 ? ufvFin / ufvIni : 1;
+    this.formActivo.factorActual = Number(factor.toFixed(6));
+
+    const valorActual = costo * factor;
+    this.formActivo.valorActual = Number(valorActual.toFixed(2));
+
+    const fIni = new Date(Number(this.formActivo.incAnio), Number(this.formActivo.incMes) - 1, Number(this.formActivo.incDia));
+    const fFin = new Date(Number(this.formActivo.calcAnio), Number(this.formActivo.calcMes) - 1, Number(this.formActivo.calcDia));
+    const diffDias = Math.max(0, Math.floor((fFin.getTime() - fIni.getTime()) / (1000 * 60 * 60 * 24)));
+    this.formActivo.vidaDias = diffDias;
+
+    let depGestion = 0;
+    if (this.formActivo.depreciar && this.formActivo.vidaAnios > 0) {
+      depGestion = (valorActual * (this.formActivo.porcDeprecia / 100) * diffDias) / 365;
+    }
+    this.formActivo.depGestion = Number(depGestion.toFixed(2));
+
+    const depAcu = Math.min(valorActual, depIni * factor + depGestion);
+    this.formActivo.depAcumulada = Number(depAcu.toFixed(2));
+    this.formActivo.valorNeto = Number(Math.max(0, valorActual - depAcu).toFixed(2));
+  }
+
+  // --- BOTONES DERECHA ---
+  nuevoOGuardarActivo(): void {
+    if (this.modoActivo === 'LECTURA') {
+      const sigNum = this.activos.length + 1;
+      this.formActivo = this.crearActivoVacio();
+      this.formActivo.codigo = `AF-${String(sigNum).padStart(5, '0')}`;
+      this.modoActivo = 'NUEVO';
+      this.mensaje = 'Complete los datos del nuevo activo fijo y pulse Guardar.';
+      return;
+    }
+
+    if (!this.formActivo.codigo.trim() || !this.formActivo.descripcion.trim()) {
+      alert('Código y Descripción son obligatorios.');
+      return;
+    }
+
+    this.recalcularActivo();
+    const copia = { ...this.formActivo };
+
+    if (this.modoActivo === 'NUEVO') {
+      this.activos.push(copia);
+      this.activoIdx = this.activos.length - 1;
+      this.mensaje = `Activo ${copia.codigo} registrado en estado ELABORADO.`;
+    } else if (this.activoIdx >= 0) {
+      this.activos[this.activoIdx] = copia;
+      this.mensaje = this.modoActivo === 'TRANSFERIR'
+        ? `Activo ${copia.codigo} transferido correctamente.`
+        : `Activo ${copia.codigo} modificado correctamente.`;
+    }
+
+    this.modoActivo = 'LECTURA';
+    this.guardarDatos();
+  }
+
+  modificarActivo(): void {
+    if (this.activoIdx < 0) return;
+    if (this.formActivo.estadoRegistro === 'APROBADO') {
+      alert('Un activo APROBADO no puede modificarse directamente. Use Transferir si cambia de oficina/responsable.');
+      return;
+    }
+    this.modoActivo = 'MODIFICAR';
+  }
+
+  duplicarActivo(): void {
+    if (this.activoIdx < 0) return;
+    const sigNum = this.activos.length + 1;
+    this.formActivo = {
+      ...this.activos[this.activoIdx],
+      codigo: `AF-${String(sigNum).padStart(5, '0')}`,
+      estadoRegistro: 'ELABORADO'
+    };
+    this.modoActivo = 'NUEVO';
+    this.mensaje = 'Registro duplicado. Verifique el código y pulse Guardar.';
+  }
+
+  transferirActivo(): void {
+    if (this.activoIdx < 0) return;
+    this.modoActivo = 'TRANSFERIR';
+    this.mensaje = 'Seleccione la nueva Oficina y Responsable y pulse Guardar.';
+  }
+
+  cancelarActivo(): void {
+    this.modoActivo = 'LECTURA';
+    if (this.activoIdx >= 0 && this.activos[this.activoIdx]) {
+      this.cargarActivoEnFormulario(this.activoIdx);
+    } else {
+      this.formActivo = this.crearActivoVacio();
+    }
+    this.mensaje = 'Operación cancelada.';
+  }
+
+  eliminarActivoActual(): void {
+    if (this.activoIdx < 0) return;
+    if (!confirm(`¿Está seguro de eliminar el activo ${this.formActivo.codigo}?`)) return;
+    this.activos.splice(this.activoIdx, 1);
+    const nuevoIdx = this.activos.length > 0 ? Math.min(this.activoIdx, this.activos.length - 1) : -1;
+    this.cargarActivoEnFormulario(nuevoIdx);
+    this.guardarDatos();
+    this.mensaje = 'Activo fijo eliminado.';
+  }
+
+  aprobarActivo(): void {
+    if (this.activoIdx < 0 || this.estaEditandoActivo) return;
+    if (!confirm('¿Desea APROBAR este activo fijo? Una vez aprobado no podrá editarse.')) return;
+    this.activos[this.activoIdx].estadoRegistro = 'APROBADO';
+    this.formActivo.estadoRegistro = 'APROBADO';
+    this.guardarDatos();
+    this.mensaje = `Activo ${this.formActivo.codigo} APROBADO.`;
+  }
+
+  // --- NAVEGACIÓN ---
+  irPrimeroActivo(): void { if (this.activos.length > 0) this.cargarActivoEnFormulario(0); }
+  irAnteriorActivo(): void { if (this.activoIdx > 0) this.cargarActivoEnFormulario(this.activoIdx - 1); }
+  irSiguienteActivo(): void { if (this.activoIdx < this.activos.length - 1) this.cargarActivoEnFormulario(this.activoIdx + 1); }
+  irUltimoActivo(): void { if (this.activos.length > 0) this.cargarActivoEnFormulario(this.activos.length - 1); }
+
+  // --- MODAL BUSCAR ---
+  abrirBuscarActivo(): void {
+    this.limpiarBuscarActivo();
+    this.mostrarModalBuscarActivo = true;
+  }
+
+  limpiarBuscarActivo(): void {
+    this.filtroBusqActivo = { grupoCodigo: '', auxiliarCodigo: '', oficinaCodigo: '', responsableCodigo: '', codigo: '', costo: '', estadoRegistro: '' };
+    this.ejecutarBuscarActivo();
+  }
+
+  ejecutarBuscarActivo(): void {
+    const f = this.filtroBusqActivo;
+    this.resultadosBusqActivo = this.activos
+      .map((activo: any, idx: number) => ({ activo, idx }))
+      .filter(({ activo }) => {
+        if (f.grupoCodigo && String(activo.grupoCodigo) !== String(f.grupoCodigo)) return false;
+        if (f.oficinaCodigo && String(activo.oficinaCodigo) !== String(f.oficinaCodigo)) return false;
+        if (f.codigo && !String(activo.codigo).toLowerCase().includes(f.codigo.toLowerCase())) return false;
+        if (f.costo && Number(activo.costoInicial) !== Number(f.costo)) return false;
+        if (f.estadoRegistro && activo.estadoRegistro !== f.estadoRegistro) return false;
+        return true;
+      });
+    this.busqSeleccionadoIdx = this.resultadosBusqActivo.length > 0 ? 0 : -1;
+  }
+
+  aceptarBuscarActivo(): void {
+    if (this.busqSeleccionadoIdx >= 0 && this.resultadosBusqActivo[this.busqSeleccionadoIdx]) {
+      this.cargarActivoEnFormulario(this.resultadosBusqActivo[this.busqSeleccionadoIdx].idx);
+    }
+    this.mostrarModalBuscarActivo = false;
+  }
+// 2. GRUPOS Y AUXILIARES (Catálogo oficial vSIAF - D.S. 24051)
+  gruposContables: {
+    codigo: number;
+    nombre: string;
+    vidaUtil: number;
+    observaciones: string;
+    deprecia: boolean;
+    actualiza: boolean;
+    auxiliares: { codigo: number; nombre: string }[];
+  }[] = [
+    { codigo: 1, nombre: 'EDIFICACIONES', vidaUtil: 40, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 2, nombre: 'MUEBLES Y ENSERES DE OFICINA', vidaUtil: 10, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 3, nombre: 'MAQUINARIA EN GENERAL', vidaUtil: 8, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 4, nombre: 'EQUIPO MEDICO Y DE LABORATORIO', vidaUtil: 8, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 5, nombre: 'EQUIPO DE COMUNICACIONES', vidaUtil: 8, observaciones: '', deprecia: true, actualiza: true, auxiliares: [{ codigo: 1, nombre: 'TELEFONO FIJO' }] },
+    { codigo: 6, nombre: 'EQUIPO EDUCACIONAL Y RECREATIVO', vidaUtil: 8, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 7, nombre: 'BARCOS Y LANCHAS EN GENERAL', vidaUtil: 10, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 8, nombre: 'VEHICULOS AUTOMOTORES', vidaUtil: 5, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 9, nombre: 'AVIONES', vidaUtil: 5, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 10, nombre: 'MAQUINARIA PARA LA CONSTRUCCION', vidaUtil: 5, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 11, nombre: 'MAQUINARIA AGRICOLA', vidaUtil: 4, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 12, nombre: 'ANIMALES DE TRABAJO', vidaUtil: 4, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 13, nombre: 'HERRAMIENTAS EN GENERAL', vidaUtil: 4, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 14, nombre: 'REPRODUCTORES Y HEMBRAS DE PEDIGREE', vidaUtil: 8, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 15, nombre: 'EQUIPOS DE COMPUTACION', vidaUtil: 4, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 16, nombre: 'CANALES DE REGADIO Y POZOS', vidaUtil: 20, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 17, nombre: 'ESTANQUES, BAÑADEROS Y ABREVADEROS', vidaUtil: 10, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 18, nombre: 'ALAMBRADOS, TRANQUERAS Y VALLAS', vidaUtil: 10, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 19, nombre: 'VIVIENDAS PARA EL PERSONAL', vidaUtil: 20, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 20, nombre: 'MUEBLES Y ENSERES EN VIVIENDAS DE PERSONAL', vidaUtil: 10, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 21, nombre: 'TINGLADOS Y COBERTIZOS DE MADERA', vidaUtil: 5, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 22, nombre: 'TINGLADOS Y COBERTIZOS DE METAL', vidaUtil: 10, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 23, nombre: 'INSTALACION DE ELECTRIFICACION Y TELEFONIA RURAL', vidaUtil: 10, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 24, nombre: 'CAMINOS INTERIORES', vidaUtil: 10, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 25, nombre: 'CAÑA DE AZUCAR', vidaUtil: 5, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 26, nombre: 'VIDES', vidaUtil: 8, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 27, nombre: 'FRUTALES', vidaUtil: 10, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 28, nombre: 'LINEAS DE RECOLECCION DE LA INDUSTRIA PETROLERA', vidaUtil: 5, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 29, nombre: 'POZOS PETROLEROS', vidaUtil: 5, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 30, nombre: 'EQUIPOS DE CAMPO DE LA INDUSTRIA PETROLERA', vidaUtil: 8, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 31, nombre: 'PLANTA DE PROCESAMIENTO DE LA INDUSTRIA PETROLERA', vidaUtil: 8, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 32, nombre: 'DUCTOS DE LA INDUSTRIA PETROLERA', vidaUtil: 10, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 33, nombre: 'TERRENOS', vidaUtil: 0, observaciones: 'No se deprecia', deprecia: false, actualiza: true, auxiliares: [] },
+    { codigo: 34, nombre: 'OTROS ACTIVOS FIJOS', vidaUtil: 8, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 35, nombre: 'ACTIVOS INTANGIBLES', vidaUtil: 5, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 36, nombre: 'EQUIPO E INSTALACIONES', vidaUtil: 8, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 37, nombre: 'OTRAS PLANTACIONES', vidaUtil: 5, observaciones: '', deprecia: true, actualiza: true, auxiliares: [] },
+    { codigo: 38, nombre: 'ACTIVOS MUSEOLOGICOS Y CULTURALES', vidaUtil: 0, observaciones: 'No se deprecia', deprecia: false, actualiza: true, auxiliares: [] }
   ];
-  grupoSeleccionado = this.gruposContables[1];
-  nuevoAuxiliar = '';
 
-  // 3. OFICINAS Y RESPONSABLES
-  oficinas = [
+  grupoSeleccionado = this.gruposContables[0];
+  auxSeleccionadoIdx = -1;
+  modoEdicionAux: 'NINGUNO' | 'NUEVO' | 'MODIFICAR' = 'NINGUNO';
+  auxBackup: { codigo: number; nombre: string } | null = null;
+
+  get estaEditandoAux(): boolean {
+    return this.modoEdicionAux !== 'NINGUNO';
+  }
+
+  cambiarGrupoContable(): void {
+    this.auxSeleccionadoIdx = this.grupoSeleccionado?.auxiliares.length > 0 ? 0 : -1;
+    this.modoEdicionAux = 'NINGUNO';
+    this.mensaje = '';
+  }
+
+  seleccionarAuxiliar(idx: number): void {
+    if (this.estaEditandoAux) return;
+    this.auxSeleccionadoIdx = idx;
+  }
+
+  nuevoAuxiliarModo(): void {
+    if (!this.grupoSeleccionado) return;
+    const lista = this.grupoSeleccionado.auxiliares;
+    const codigosValidos = lista.map((a) => Number(a.codigo)).filter((n) => !isNaN(n) && n > 0);
+    const sigCod = codigosValidos.length > 0 ? Math.max(...codigosValidos) + 1 : 1;
+    lista.push({ codigo: sigCod, nombre: '' });
+    this.auxSeleccionadoIdx = lista.length - 1;
+    this.modoEdicionAux = 'NUEVO';
+    this.mensaje = 'Escriba el nombre del auxiliar y pulse Guardar.';
+  }
+
+  modificarAuxiliarModo(): void {
+    if (this.auxSeleccionadoIdx < 0 || !this.grupoSeleccionado.auxiliares[this.auxSeleccionadoIdx]) {
+      this.mensaje = 'Seleccione un auxiliar de la tabla para modificar.';
+      return;
+    }
+    this.auxBackup = { ...this.grupoSeleccionado.auxiliares[this.auxSeleccionadoIdx] };
+    this.modoEdicionAux = 'MODIFICAR';
+  }
+
+  guardarAuxiliarModo(): void {
+  const grupo = this.grupoSeleccionado;
+  if (!grupo || this.auxSeleccionadoIdx < 0) return;
+
+  const auxActual = grupo.auxiliares[this.auxSeleccionadoIdx];
+  if (!auxActual) return;
+
+  const nombreLimpio = String(auxActual.nombre || '').trim().toUpperCase();
+  if (!nombreLimpio) {
+    alert('El nombre del auxiliar es obligatorio.');
+    return;
+  }
+
+  // Evita duplicados dentro del mismo grupo (anti-409)
+  const duplicado = grupo.auxiliares.some(
+    (a: any, idx: number) =>
+      idx !== this.auxSeleccionadoIdx &&
+      String(a.nombre || '').trim().toUpperCase() === nombreLimpio
+  );
+  if (duplicado) {
+    alert(`Error de duplicidad: El auxiliar "${nombreLimpio}" ya existe en ${grupo.nombre}.`);
+    return;
+  }
+
+  // Corrige el código si venía como NaN
+  if (isNaN(Number(auxActual.codigo)) || Number(auxActual.codigo) <= 0) {
+    const codigosValidos = grupo.auxiliares
+      .map((a: any) => Number(a.codigo))
+      .filter((n: number) => !isNaN(n) && n > 0);
+    auxActual.codigo = codigosValidos.length > 0 ? Math.max(...codigosValidos) + 1 : 1;
+  }
+
+  auxActual.nombre = nombreLimpio;
+  this.guardarDatos();
+  this.mensaje = `Auxiliar "${nombreLimpio}" guardado correctamente.`;
+
+  // Salir del modo edición (copia aquí la misma línea que usa tu deshacerAuxiliarModo() para cerrar la edición)
+  this.deshacerAuxiliarModo();
+}
+
+eliminarAuxiliarModo(): void {
+  const grupo = this.grupoSeleccionado;
+  if (!grupo || this.auxSeleccionadoIdx < 0) return;
+
+  const aux = grupo.auxiliares[this.auxSeleccionadoIdx];
+  if (!aux) return;
+
+  // Regla Manual vSIAF 2.0 (pág. 23): prohibido eliminar si tiene activos relacionados
+  if (!this.puedeEliminarAuxiliar(grupo.codigo, aux.codigo)) return;
+
+  if (!confirm(`¿Está seguro de eliminar el auxiliar "${aux.nombre}"?`)) return;
+
+  grupo.auxiliares.splice(this.auxSeleccionadoIdx, 1);
+  this.auxSeleccionadoIdx = -1;
+  this.guardarDatos();
+  this.mensaje = `Auxiliar "${aux.nombre}" eliminado correctamente.`;
+}
+
+  deshacerAuxiliarModo(): void {
+    if (this.modoEdicionAux === 'NUEVO') {
+      this.grupoSeleccionado.auxiliares.pop();
+      this.auxSeleccionadoIdx = this.grupoSeleccionado.auxiliares.length - 1;
+    } else if (this.modoEdicionAux === 'MODIFICAR' && this.auxBackup && this.auxSeleccionadoIdx >= 0) {
+      this.grupoSeleccionado.auxiliares[this.auxSeleccionadoIdx] = this.auxBackup;
+    }
+    this.modoEdicionAux = 'NINGUNO';
+    this.auxBackup = null;
+    this.mensaje = 'Cambios deshechos.';
+  }
+
+  eliminarAuxiliarSeleccionado(): void {
+    if (this.auxSeleccionadoIdx < 0 || !this.grupoSeleccionado.auxiliares[this.auxSeleccionadoIdx]) {
+      this.mensaje = 'Seleccione un auxiliar de la tabla para eliminar.';
+      return;
+    }
+    const ok = confirm('¿Desea borrar este registro?');
+    if (!ok) return;
+
+    this.grupoSeleccionado.auxiliares.splice(this.auxSeleccionadoIdx, 1);
+    this.auxSeleccionadoIdx = this.grupoSeleccionado.auxiliares.length > 0 ? 0 : -1;
+    this.guardarDatos();
+    this.mensaje = 'Auxiliar eliminado.';
+  }
+
+// 3. OFICINAS Y RESPONSABLES
+  oficinas: any[] = [
     {
       codigo: 1,
-      nombre: 'Dirección de Carrera',
-      observacion: 'Bloque Central',
+      nombre: 'Director del Instituto',
+      observacion: 'Abogado',
       estado: 'ACTIVO' as 'ACTIVO' | 'INACTIVO',
       responsables: [
-        { codigo: 1, nombre: 'Ing. Ditmar Castro', cargo: 'Docente', ci: '5541230', expedido: 'PT', estado: 'ACTIVO' as 'ACTIVO' | 'INACTIVO' }
+        { codigo: 1, nombre: 'EDUARDO PEREZ', cargo: 'DIRECTOR DEL TBS', ci: '10347654', expedido: 'PTS', estado: 'INACTIVO' as 'ACTIVO' | 'INACTIVO' }
       ]
     }
   ];
-  oficinaActiva = this.oficinas[0];
-  nuevaOficina = { nombre: '', observacion: '' };
-  nuevoResponsable = { nombre: '', cargo: '', ci: '', expedido: 'PT' };
+  oficinaActiva: any = this.oficinas[0];
+  expedidos = ['CHQ', 'LPZ', 'CBB', 'ORU', 'PTS', 'TJA', 'SCZ', 'BEN', 'PND'];
 
-  // 4. GENERAR REPORTES
-  reportesOficiales = [
-    'Rep.1 Inventario Ordenado por Código de Activo',
-    'Rep.2 Inventario Ordenado por Grupo Contable',
-    'Rep.3 Inventario Ordenado por Grupo y Auxiliar Contable',
-    'Rep.4 Inventario Ordenado por Oficina',
-    'Rep.5 Inventario Ordenado por Oficina y Responsable',
-    'Rep.6 Resumen de Activos Fijos por Grupo',
-    'Rep.7 Detalle de Responsables por Oficina',
-    'Rep.8 Reporte de Transferencia de Activos',
-    'Rep.9 Reporte Histórico de Activos Dados de Baja',
-    'Rep.10 Inventario de Activos Fijos por Grupo Contable',
-    'Rep.11 Reporte de Índices UFV',
-    'Rep.12 Reporte Histórico de Activos Revaluados',
-    'Rep.13 Asignación Individual de Bienes',
-    'Rep.14 Reporte de Bajas por Error de Transcripción',
-    'Rep.15 Resumen de Activos Fijos (Bajas e Incorporaciones)',
-    'Rep.16 Acta de Devolución de Bienes',
-    'Rep.17 Inventario Ordenado por Grupo Contable y Organismo'
-  ];
-  filtroReporte = {
-    unidad: 'Consolidado',
-    anioInicio: 2020,
+  // Estados de edición (Oficina vs Responsable)
+  modoEdicion: 'NINGUNO' | 'OFICINA_NUEVA' | 'OFICINA_EDIT' | 'RESP_NUEVO' | 'RESP_EDIT' = 'NINGUNO';
+  formOficina = { codigo: 0, nombre: '', observacion: '', estado: 'INACTIVO' as 'ACTIVO' | 'INACTIVO' };
+  respSeleccionadoIdx = 0;
+  respBackup: any = null;
+
+  get responsables() {
+    return this.oficinaActiva?.responsables ?? [];
+  }
+
+  get respSeleccionado() {
+    return this.responsables[this.respSeleccionadoIdx] || null;
+  }
+
+  get estaEditando(): boolean {
+    return this.modoEdicion !== 'NINGUNO';
+  }
+
+  // --- MÉTODOS DE OFICINA ---
+  cambiarOficina(): void {
+    this.respSeleccionadoIdx = this.responsables.length > 0 ? 0 : -1;
+    this.mensaje = '';
+  }
+
+  nuevaOficinaModo(): void {
+    const sigCod = this.oficinas.length > 0 ? Math.max(...this.oficinas.map((o) => o.codigo)) + 1 : 1;
+    this.formOficina = { codigo: sigCod, nombre: '', observacion: '', estado: 'INACTIVO' };
+    this.modoEdicion = 'OFICINA_NUEVA';
+    this.mensaje = 'Ingrese el nombre de la nueva oficina y pulse Guardar.';
+  }
+
+  modificarOficinaModo(): void {
+    if (!this.oficinaActiva) return;
+    this.formOficina = {
+      codigo: this.oficinaActiva.codigo,
+      nombre: this.oficinaActiva.nombre,
+      observacion: this.oficinaActiva.observacion || '',
+      estado: this.oficinaActiva.estado
+    };
+    this.modoEdicion = 'OFICINA_EDIT';
+  }
+
+  cambiarEstadoOficina(nuevoEstado: 'ACTIVO' | 'INACTIVO'): void {
+    if (!this.oficinaActiva) return;
+    this.oficinaActiva.estado = nuevoEstado;
+    this.guardarDatos();
+    this.mensaje = `Oficina marcada como ${nuevoEstado}.`;
+  }
+
+  // --- MÉTODOS DE RESPONSABLE (EDICIÓN EN LÍNEA) ---
+  seleccionarResponsable(idx: number): void {
+    if (this.estaEditando) return;
+    this.respSeleccionadoIdx = idx;
+  }
+
+  nuevoResponsableModo(): void {
+    if (!this.oficinaActiva) return;
+    const lista = this.oficinaActiva.responsables;
+    const sigCod = lista.length > 0 ? Math.max(...lista.map((r: any) => r.codigo)) + 1 : 1;
+    lista.push({
+      codigo: sigCod,
+      nombre: '',
+      cargo: '',
+      ci: '',
+      expedido: 'PTS',
+      estado: 'INACTIVO'
+    });
+    this.respSeleccionadoIdx = lista.length - 1;
+    this.modoEdicion = 'RESP_NUEVO';
+    this.mensaje = 'Complete los datos del responsable en la fila y pulse Guardar.';
+  }
+
+  modificarResponsableModo(): void {
+    if (!this.respSeleccionado) return;
+    this.respBackup = { ...this.respSeleccionado };
+    this.modoEdicion = 'RESP_EDIT';
+  }
+
+  cambiarEstadoResponsable(nuevoEstado: 'ACTIVO' | 'INACTIVO'): void {
+    if (!this.respSeleccionado) return;
+    this.respSeleccionado.estado = nuevoEstado;
+    this.guardarDatos();
+    this.mensaje = `Responsable marcado como ${nuevoEstado}.`;
+  }
+
+  // --- GUARDAR Y DESHACER (COMPARTIDOS COMO EN vSIAF) ---
+  
+  guardarOficinaOResp(): void {
+    if (this.modoEdicion === 'OFICINA_NUEVA') {
+      const nombreLimpio = String(this.formOficina.nombre || '').trim().toUpperCase();
+    const existeOficina = this.oficinas.some(
+      (o: any) => String(o.nombre || '').trim().toUpperCase() === nombreLimpio
+    );
+    if (existeOficina) {
+      alert(`Error de duplicidad (409): Ya existe una oficina llamada "${nombreLimpio}".`);
+      return;
+    }
+
+      if (!this.formOficina.nombre.trim()) {
+        alert('Debe ingresar el nombre de la oficina.');
+        return;
+      }
+      const creada = {
+        codigo: this.formOficina.codigo,
+        nombre: this.formOficina.nombre.trim(),
+        observacion: this.formOficina.observacion.trim(),
+        estado: 'INACTIVO' as 'ACTIVO' | 'INACTIVO',
+        responsables: []
+      };
+      this.oficinas.push(creada);
+      this.oficinaActiva = creada;
+      this.respSeleccionadoIdx = -1;
+      this.mensaje = `Oficina "${creada.nombre}" guardada en estado INACTIVO.`;
+    } else if (this.modoEdicion === 'OFICINA_EDIT') {
+      if (!this.formOficina.nombre.trim()) {
+        alert('El nombre de la oficina no puede estar vacío.');
+        return;
+      }
+      this.oficinaActiva.nombre = this.formOficina.nombre.trim();
+      this.oficinaActiva.observacion = this.formOficina.observacion.trim();
+      this.mensaje = 'Oficina modificada correctamente.';
+    } else if (this.modoEdicion === 'RESP_NUEVO' || this.modoEdicion === 'RESP_EDIT') {
+      const r = this.respSeleccionado;
+      if (!r || !r.nombre.trim() || !r.ci.trim()) {
+        alert('Responsable y C.I. son obligatorios.');
+        return;
+      }
+      r.nombre = r.nombre.trim().toUpperCase();
+      r.cargo = (r.cargo || '').trim().toUpperCase();
+      this.mensaje = 'Responsable guardado correctamente.';
+    }
+
+    this.modoEdicion = 'NINGUNO';
+    this.respBackup = null;
+    this.guardarDatos();
+  }
+
+  deshacerOficinaOResp(): void {
+    if (this.modoEdicion === 'RESP_NUEVO') {
+      this.oficinaActiva.responsables.pop();
+      this.respSeleccionadoIdx = this.oficinaActiva.responsables.length - 1;
+    } else if (this.modoEdicion === 'RESP_EDIT' && this.respBackup && this.respSeleccionadoIdx >= 0) {
+      this.oficinaActiva.responsables[this.respSeleccionadoIdx] = this.respBackup;
+    }
+    this.modoEdicion = 'NINGUNO';
+    this.respBackup = null;
+    this.mensaje = 'Cambios deshechos.';
+  }
+ // 4. GENERAR REPORTES (REPORTES A MEDIDA)
+  filtroRep = {
+    entidadCodigo: '16',
+    entidadNombre: 'Ministerio de Educación',
+    unidadCodigo: '',
+    grupoCodigo: 0,
+    auxiliarCodigo: 0,
+    activoCodigo: '',
+    oficinaCodigo: 0,
+    responsableCodigo: 0,
+    anioInicio: 2026,
     anioFin: 2026,
-    destino: 'Pantalla',
-    seleccionado: 'Rep.6 Resumen de Activos Fijos por Grupo'
+    calcDia: String(new Date().getDate()).padStart(2, '0'),
+    calcMes: String(new Date().getMonth() + 1).padStart(2, '0'),
+    calcAnio: String(new Date().getFullYear()),
+    ufv: 2.35998
   };
-  reporteGenerado: ReporteGenerado | null = null;
 
-  // 5. ADMINISTRADORES
-  gestionActual = 2026;
-  gestionesCerradas = [2024, 2025];
-  usuarios = [
-    { usuario: 'admin', nombre: 'Administrador General', tipo: 'Administrador' },
-    { usuario: 'ope1', nombre: 'Operador de Activos', tipo: 'Operador' }
+  mostrarModalReportes = false;
+  mostrarVistaPreliminar = false;
+  soloIncorporacionesEspeciales = false;
+  destinoReporte: 'PANTALLA' | 'EXCEL' | 'IMPRESORA' = 'PANTALLA';
+
+  catalogoReportes = [
+    { id: 'rep1', nombre: 'Inventario ordenado por Código de Activo' },
+    { id: 'rep2', nombre: 'Inventario ordenado por Grupo Contable' },
+    { id: 'rep3', nombre: 'Inventario ordenado por Grupo y Auxiliar Contable' },
+    { id: 'rep4', nombre: 'Inventario ordenado por Oficina' },
+    { id: 'rep5', nombre: 'Inventario ordenado por Oficina y Responsable' },
+    { id: 'rep6', nombre: 'Resumen de Activos Fijos por Grupo' },
+    { id: 'rep7', nombre: 'Detalle de Responsables por Oficina' },
+    { id: 'rep8', nombre: 'Reporte de Transferencia de Activos' }
   ];
-  nuevoUsuario = { usuario: '', nombre: '', password: '', tipo: 'Operador' };
+  reporteSeleccionadoId = 'rep1';
+  datosReporteGenerado: any[] = [];
 
-  // 6. RESPALDOS BD
-  backups: any[] = [];
-  nuevoBackup = { nombre: '', descripcion: '' };
+  get auxiliaresFiltroRep() {
+    const g = this.gruposContables.find((x: any) => x.codigo == this.filtroRep.grupoCodigo);
+    return g ? g.auxiliares : [];
+  }
+
+  get responsablesFiltroRep() {
+    const o = this.oficinas.find((x: any) => x.codigo == this.filtroRep.oficinaCodigo);
+    return o ? o.responsables : [];
+  }
+
+  get nombreMesReporte(): string {
+    const meses = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+    return meses[Number(this.filtroRep.calcMes) - 1] || '';
+  }
+
+  get tituloReporteActual(): string {
+    const r = this.catalogoReportes.find((x) => x.id === this.reporteSeleccionadoId);
+    return r ? r.nombre.toUpperCase() : 'REPORTE DE ACTIVOS FIJOS';
+  }
+
+  establecerHoyReporte(): void {
+    const hoy = new Date();
+    this.filtroRep.calcDia = String(hoy.getDate()).padStart(2, '0');
+    this.filtroRep.calcMes = String(hoy.getMonth() + 1).padStart(2, '0');
+    this.filtroRep.calcAnio = String(hoy.getFullYear());
+  }
+
+  limpiarFiltroAniosRep(): void {
+    this.filtroRep.anioInicio = 2000;
+    this.filtroRep.anioFin = 2099;
+  }
+
+  abrirModalReportes(): void {
+    this.mostrarModalReportes = true;
+  }
+
+  private filtrarActivosParaReporte(): any[] {
+    let lista = this.activos.filter((a: any) => {
+      if (this.filtroRep.grupoCodigo && Number(a.grupoCodigo) !== Number(this.filtroRep.grupoCodigo)) return false;
+      if (this.filtroRep.auxiliarCodigo && Number(a.auxiliarCodigo) !== Number(this.filtroRep.auxiliarCodigo)) return false;
+      if (this.filtroRep.activoCodigo && a.codigo !== this.filtroRep.activoCodigo) return false;
+      if (this.filtroRep.oficinaCodigo && Number(a.oficinaCodigo) !== Number(this.filtroRep.oficinaCodigo)) return false;
+      if (this.filtroRep.responsableCodigo && Number(a.responsableCodigo) !== Number(this.filtroRep.responsableCodigo)) return false;
+      const anioInc = Number(a.incAnio) || 2026;
+      if (anioInc < Number(this.filtroRep.anioInicio) || anioInc > Number(this.filtroRep.anioFin)) return false;
+      return true;
+    });
+
+    // Orden según el reporte elegido
+    lista = [...lista];
+    if (this.reporteSeleccionadoId === 'rep1') {
+      lista.sort((a: any, b: any) => String(a.codigo).localeCompare(String(b.codigo)));
+    } else if (this.reporteSeleccionadoId === 'rep2' || this.reporteSeleccionadoId === 'rep3') {
+      lista.sort((a: any, b: any) => (Number(a.grupoCodigo) || 0) - (Number(b.grupoCodigo) || 0));
+    } else if (this.reporteSeleccionadoId === 'rep4' || this.reporteSeleccionadoId === 'rep5') {
+      lista.sort((a: any, b: any) => (Number(a.oficinaCodigo) || 0) - (Number(b.oficinaCodigo) || 0));
+    }
+    return lista;
+  }
+
+  ejecutarReporte(): void {
+    this.datosReporteGenerado = this.filtrarActivosParaReporte();
+    this.mostrarModalReportes = false;
+
+    if (this.destinoReporte === 'EXCEL') {
+      const encabezados = ['CODIGO','DESCRIPCION','COSTO_INICIAL','VALOR_ACTUAL','DEP_GESTION','DEP_ACUMULADA','VALOR_NETO','GRUPO','OFICINA','ESTADO'];
+      const filas = this.datosReporteGenerado.map((a: any) => [
+        a.codigo, `"${(a.descripcion || '').replace(/"/g, '""')}"`,
+        a.costoInicial, a.valorActual, a.depGestion, a.depAcumulada, a.valorNeto,
+        a.grupoCodigo || '', a.oficinaCodigo || '', a.estadoRegistro || ''
+      ].join(';'));
+      const csv = '\uFEFF' + [encabezados.join(';'), ...filas].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${this.reporteSeleccionadoId}_${this.filtroRep.calcAnio}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      this.mensaje = `Reporte "${this.reporteSeleccionadoId}" exportado para Excel.`;
+      return;
+    }
+
+    this.mostrarVistaPreliminar = true;
+    if (this.destinoReporte === 'IMPRESORA') {
+      setTimeout(() => window.print(), 250);
+    }
+  }
+
+  imprimirVistaPreliminar(): void {
+    window.print();
+  }
+
+  // 5. ADMINISTRADORES (ADMINISTRACIÓN DE RECURSOS)
+  gestionActiva = '2026';
+  gestionesDisponibles: string[] = ['2026'];
+  gestionSeleccionadaLista = '2026';
+
+  // Modales de Administración de Recursos
+  mostrarModalImportExport = false;
+  modoImportExport: 'IMPORTAR' | 'EXPORTAR' = 'IMPORTAR';
+  archivoImportarNombre = '';
+  archivoImportarContenido: any = null;
+
+  mostrarModalSeguridad = false;
+  usuariosSeguridad: any[] = [
+    { usuario: 'admin', password: '******', nombreCompleto: 'administrador', descripcion: 'Administrador principal', tipo: 'Administrador' }
+  ];
+  usuarioSegIdx = 0;
+  modoSeguridad: 'LECTURA' | 'NUEVO' | 'EDITAR' = 'LECTURA';
+  formUsuarioSeg: any = { usuario: '', password: '', nombreCompleto: '', descripcion: '', tipo: 'Operador' };
+
+  mostrarModalReindexar = false;
+  mostrarModalMigrador = false;
+
+  // --- CIERRE / CAMBIO DE GESTIÓN ---
+  cerrarGestion(): void {
+    if (!confirm('¿Es usted el único usuario del sistema?')) return;
+    const siguiente = String(Number(this.gestionActiva) + 1);
+    if (!confirm(`¿Desea cerrar la gestión ${this.gestionActiva} y aperturar la gestión ${siguiente}?`)) return;
+
+    if (!this.gestionesDisponibles.includes(siguiente)) {
+      this.gestionesDisponibles.push(siguiente);
+    }
+    this.gestionActiva = siguiente;
+    this.gestionSeleccionadaLista = siguiente;
+    localStorage.setItem('vsiaf_gestion_activa', this.gestionActiva);
+    this.guardarDatos();
+    this.mensaje = `Gestión cerrada. Gestión activa actual: ${this.gestionActiva}.`;
+  }
+
+  cambiarGestion(): void {
+    if (!confirm('¿Es usted el único usuario del sistema?')) return;
+    if (!this.gestionSeleccionadaLista) return;
+    this.gestionActiva = this.gestionSeleccionadaLista;
+    localStorage.setItem('vsiaf_gestion_activa', this.gestionActiva);
+    this.mensaje = `Gestión cambiada a: ${this.gestionActiva}.`;
+  }
+
+  // --- IMPORTAR / EXPORTAR ---
+  abrirImportarExportar(): void {
+    this.modoImportExport = 'IMPORTAR';
+    this.archivoImportarNombre = '';
+    this.archivoImportarContenido = null;
+    this.mostrarModalImportExport = true;
+  }
+
+  onSeleccionarArchivoImport(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    this.archivoImportarNombre = file.name;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        this.archivoImportarContenido = JSON.parse(String(reader.result));
+      } catch {
+        alert('El archivo seleccionado no es un respaldo JSON válido.');
+        this.archivoImportarContenido = null;
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  ejecutarImportExport(): void {
+    if (this.modoImportExport === 'EXPORTAR') {
+      const payload = {
+        gestion: this.gestionActiva,
+        unidades: this.unidades,
+        oficinas: this.oficinas,
+        gruposContables: this.gruposContables,
+        activos: this.activos,
+        usuariosSeguridad: this.usuariosSeguridad
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `vsiaf_backup_${this.gestionActiva}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      this.mensaje = 'Archivo exportado correctamente.';
+      this.mostrarModalImportExport = false;
+      return;
+    }
+
+    if (!this.archivoImportarContenido) {
+      alert('No se encontró archivo válido para importar.');
+      return;
+    }
+    const d = this.archivoImportarContenido;
+    if (Array.isArray(d.unidades)) this.unidades = d.unidades;
+    if (Array.isArray(d.oficinas)) this.oficinas = d.oficinas;
+    if (Array.isArray(d.gruposContables)) this.gruposContables = d.gruposContables;
+    if (Array.isArray(d.activos)) this.activos = d.activos;
+    if (Array.isArray(d.usuariosSeguridad)) this.usuariosSeguridad = d.usuariosSeguridad;
+    this.guardarDatos();
+    this.mensaje = `Respaldo "${this.archivoImportarNombre}" importado correctamente.`;
+    this.mostrarModalImportExport = false;
+  }
+
+  // --- ÍNDICES UFV ---
+  irAIndicesUfv(): void {
+    this.router.navigateByUrl('/indices-ufv');
+  }
+
+  // --- SEGURIDAD (USUARIOS) ---
+  abrirSeguridad(): void {
+    this.modoSeguridad = 'LECTURA';
+    this.cargarUsuarioSeg(0);
+    this.mostrarModalSeguridad = true;
+  }
+
+  cargarUsuarioSeg(idx: number): void {
+    if (idx < 0 || idx >= this.usuariosSeguridad.length) return;
+    this.usuarioSegIdx = idx;
+    this.formUsuarioSeg = { ...this.usuariosSeguridad[idx] };
+  }
+
+  nuevoUsuarioSeg(): void {
+    this.modoSeguridad = 'NUEVO';
+    this.formUsuarioSeg = { usuario: '', password: '', nombreCompleto: '', descripcion: '', tipo: 'Operador' };
+  }
+
+  editarUsuarioSeg(): void {
+    if (this.usuarioSegIdx < 0) return;
+    this.modoSeguridad = 'EDITAR';
+  }
+
+  guardarUsuarioSeg(): void {
+    if (!this.formUsuarioSeg.usuario.trim() || !this.formUsuarioSeg.password.trim()) {
+      alert('Usuario y Contraseña asignada son obligatorios.');
+      return;
+    }
+    if (this.modoSeguridad === 'NUEVO') {
+      this.usuariosSeguridad.push({ ...this.formUsuarioSeg });
+      this.usuarioSegIdx = this.usuariosSeguridad.length - 1;
+    } else if (this.modoSeguridad === 'EDITAR') {
+      this.usuariosSeguridad[this.usuarioSegIdx] = { ...this.formUsuarioSeg };
+    }
+    this.modoSeguridad = 'LECTURA';
+    this.guardarDatos();
+    this.mensaje = `Usuario "${this.formUsuarioSeg.usuario}" guardado.`;
+  }
+
+  deshacerUsuarioSeg(): void {
+    this.modoSeguridad = 'LECTURA';
+    this.cargarUsuarioSeg(this.usuarioSegIdx);
+  }
+
+  // --- RE-INDEXAR ---
+  abrirReindexar(): void {
+    if (!confirm('¿Es usted el único usuario del sistema?')) return;
+    this.mostrarModalReindexar = true;
+  }
+
+  ejecutarReindexar(): void {
+    this.guardarDatos();
+    this.mostrarModalReindexar = false;
+    this.mensaje = 'Re-indexación de bases de datos completada correctamente.';
+  }
+
+  // --- MIGRADOR ---
+  abrirMigrador(): void {
+    if (!confirm('¿Es usted el único usuario del sistema?')) return;
+    this.mostrarModalMigrador = true;
+  }
+
+  ejecutarMigrador(): void {
+    this.guardarDatos();
+    this.mostrarModalMigrador = false;
+    this.mensaje = 'Migración de datos SIAF v6.0.2 completada.';
+  }
+ // 6. RESPALDOS BD (ADMINISTRACIÓN DE BACKUPS)
+  accesoRespaldosConfirmado = false;
+  backups: any[] = [
+    {
+      archivo: 'BDBACKUP04122026.ZIP',
+      fecha: '04/12/2026',
+      hora: '04:47:37',
+      usuario: 'admin',
+      descripcion: 'Respaldo inicial del sistema',
+      datos: null
+    }
+  ];
+  backupSeleccionadoIdx = 0;
+  destinoBackup = 'C:\\vsiaf\\backups\\';
+  descripcionBackupNueva = '';
+
+  confirmarAccesoRespaldos(aceptar: boolean): void {
+    if (!aceptar) {
+      this.salirModulo();
+      return;
+    }
+    this.accesoRespaldosConfirmado = true;
+  }
+
+  get backupActual(): any {
+    if (this.backupSeleccionadoIdx < 0 || this.backupSeleccionadoIdx >= this.backups.length) {
+      return null;
+    }
+    return this.backups[this.backupSeleccionadoIdx];
+  }
+
+  seleccionarBackup(idx: number): void {
+    this.backupSeleccionadoIdx = idx;
+  }
+
+  respaldarBd(): void {
+    const ahora = new Date();
+    const dd = String(ahora.getDate()).padStart(2, '0');
+    const mm = String(ahora.getMonth() + 1).padStart(2, '0');
+    const yyyy = ahora.getFullYear();
+    const hora = ahora.toTimeString().slice(0, 8);
+    const nombreArchivo = `BDBACKUP${dd}${mm}${yyyy}_${ahora.getHours()}${ahora.getMinutes()}.ZIP`;
+
+    const snapshot = {
+      gestionActiva: this.gestionActiva,
+      gestionesDisponibles: [...this.gestionesDisponibles],
+      unidades: JSON.parse(JSON.stringify(this.unidades)),
+      oficinas: JSON.parse(JSON.stringify(this.oficinas)),
+      gruposContables: JSON.parse(JSON.stringify(this.gruposContables)),
+      activos: JSON.parse(JSON.stringify(this.activos)),
+      usuariosSeguridad: JSON.parse(JSON.stringify(this.usuariosSeguridad))
+    };
+
+    this.backups.unshift({
+      archivo: nombreArchivo,
+      fecha: `${dd}/${mm}/${yyyy}`,
+      hora,
+      usuario: 'admin',
+      descripcion: this.descripcionBackupNueva.trim() || `Respaldo generado el ${dd}/${mm}/${yyyy}`,
+      datos: snapshot
+    });
+
+    this.backupSeleccionadoIdx = 0;
+    this.descripcionBackupNueva = '';
+    this.guardarDatos();
+    this.mensaje = `Respaldo "${nombreArchivo}" creado correctamente.`;
+  }
+
+  restaurarBackup(): void {
+    const bk = this.backupActual;
+    if (!bk) {
+      alert('Seleccione un archivo de respaldo de la lista.');
+      return;
+    }
+    if (!confirm(`¿Desea RESTAURAR el respaldo "${bk.archivo}"? Se reemplazarán los datos actuales.`)) return;
+
+    if (bk.datos) {
+      if (bk.datos.gestionActiva) this.gestionActiva = bk.datos.gestionActiva;
+      if (Array.isArray(bk.datos.gestionesDisponibles)) this.gestionesDisponibles = bk.datos.gestionesDisponibles;
+      if (Array.isArray(bk.datos.unidades)) this.unidades = bk.datos.unidades;
+      if (Array.isArray(bk.datos.oficinas)) this.oficinas = bk.datos.oficinas;
+      if (Array.isArray(bk.datos.gruposContables)) this.gruposContables = bk.datos.gruposContables;
+      if (Array.isArray(bk.datos.activos)) this.activos = bk.datos.activos;
+      if (Array.isArray(bk.datos.usuariosSeguridad)) this.usuariosSeguridad = bk.datos.usuariosSeguridad;
+      this.guardarDatos();
+    }
+    this.mensaje = `Respaldo "${bk.archivo}" restaurado correctamente.`;
+  }
+
+  copiarBackupA(): void {
+    const bk = this.backupActual;
+    if (!bk) {
+      alert('Seleccione un archivo de respaldo para copiar.');
+      return;
+    }
+    const blob = new Blob([JSON.stringify(bk, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = bk.archivo.replace(/\.ZIP$/i, '.json');
+    a.click();
+    URL.revokeObjectURL(url);
+    this.mensaje = `Archivo "${bk.archivo}" copiado (descargado) correctamente.`;
+  }
+
+  onCopiarBackupDe(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        const ahora = new Date();
+        const nuevo = parsed.archivo
+          ? parsed
+          : {
+              archivo: file.name.toUpperCase(),
+              fecha: ahora.toLocaleDateString('es-BO'),
+              hora: ahora.toTimeString().slice(0, 8),
+              usuario: 'admin',
+              descripcion: 'Importado desde archivo externo',
+              datos: parsed
+            };
+        this.backups.unshift(nuevo);
+        this.backupSeleccionadoIdx = 0;
+        this.guardarDatos();
+        this.mensaje = `Respaldo "${nuevo.archivo}" agregado a la lista.`;
+      } catch {
+        alert('El archivo seleccionado no es un respaldo válido.');
+      }
+      input.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  borrarBackup(): void {
+    const bk = this.backupActual;
+    if (!bk) return;
+    if (!confirm('¿ESTÁ SEGURO QUE QUIERE ELIMINAR ESTE ARCHIVO BACKUP AHORA?')) return;
+
+    this.backups.splice(this.backupSeleccionadoIdx, 1);
+    this.backupSeleccionadoIdx = this.backups.length > 0 ? 0 : -1;
+    this.guardarDatos();
+    this.mensaje = `Respaldo "${bk.archivo}" eliminado.`;
+  }
 
   // 7. ADMINISTRAR UNIDAD
-  unidades = [
+  unidades: { codigo: string; descripcion: string; ciudad: string; activa: boolean }[] = [
     { codigo: 'SIS', descripcion: 'CARRERA DE INGENIERIA DE SISTEMAS', ciudad: 'POTOSI', activa: true }
   ];
-  nuevaUnidad = { codigo: '', descripcion: '', ciudad: 'POTOSI' };
+  // Variables de control para el modal y selección de tabla
+  unidadSeleccionadaIdx: number = -1;
+  mostrarModalUnidad = false;
+  modoEdicionUnidad = false;
+  formUnidad = { codigo: '', ciudad: '', descripcion: '' };
 
-  // 8. LOCALIZACIÓN BD
-  directorioBD = 'C:\\vsiaf\\DBFS_RED\\';
-  modoRed = true;
+  // --- MÉTODOS UNIDAD ADMINISTRATIVA ---
+ 
 
+  editandoUnidadInline = false;
+  backupUnidadInline: { codigo: string; ciudad: string; descripcion: string } | null = null;
+
+  seleccionarFilaUnidad(idx: number): void {
+    if (this.editandoUnidadInline) return; // Evita cambiar de fila a medio editar
+    this.unidadSeleccionadaIdx = idx;
+  }
+
+  abrirNuevaUnidad(): void {
+    if (this.editandoUnidadInline) return;
+    this.modoEdicionUnidad = false;
+    this.formUnidad = { codigo: '', ciudad: '', descripcion: '' };
+    this.mostrarModalUnidad = true;
+  }
+
+  abrirEditarUnidad(): void {
+    if (this.editandoUnidadInline) return;
+    if (this.unidadSeleccionadaIdx < 0 || !this.unidades[this.unidadSeleccionadaIdx]) {
+      this.mensaje = 'Seleccione una unidad de la tabla para editar.';
+      return;
+    }
+    const u = this.unidades[this.unidadSeleccionadaIdx];
+    this.backupUnidadInline = {
+      codigo: u.codigo,
+      ciudad: u.ciudad,
+      descripcion: u.descripcion
+    };
+    this.editandoUnidadInline = true;
+    this.mensaje = 'Editando en la tabla. Presione Guardar (o Enter) / Cancelar (o Esc).';
+  }
+
+  guardarEdicionUnidadInline(): void {
+    if (!this.editandoUnidadInline || this.unidadSeleccionadaIdx < 0) return;
+
+    const u = this.unidades[this.unidadSeleccionadaIdx];
+    const codigo = String(u.codigo || '').trim();
+    const ciudad = String(u.ciudad || '').trim();
+    const descripcion = String(u.descripcion || '').trim();
+
+    if (!codigo || !descripcion) {
+      alert('Unidad Administrativa y Descripción son obligatorios.');
+      return;
+    }
+
+    // Valida duplicado ignorando mayúsculas/minúsculas y la propia fila
+    const existeDuplicado = this.unidades.some((x, idx) => {
+      if (idx === this.unidadSeleccionadaIdx) return false;
+      return (
+        String(x.codigo || '').trim().toUpperCase() === codigo.toUpperCase() ||
+        String(x.descripcion || '').trim().toUpperCase() === descripcion.toUpperCase()
+      );
+    });
+
+    if (existeDuplicado) {
+      alert(`Ya existe la unidad con el código "${codigo}" o la descripción "${descripcion}".`);
+      return;
+    }
+
+    u.codigo = codigo;
+    u.ciudad = ciudad;
+    u.descripcion = descripcion;
+
+    if (u.activa) {
+      localStorage.setItem('vsiaf_unidad_activa', `${u.codigo} - ${u.descripcion}`);
+      window.dispatchEvent(new Event('vsiaf-unidad-cambiada'));
+    }
+
+    this.editandoUnidadInline = false;
+    this.backupUnidadInline = null;
+    this.guardarDatos();
+    this.mensaje = `Unidad ${codigo} modificada correctamente.`;
+  }
+
+  cancelarEdicionUnidadInline(): void {
+    if (this.unidadSeleccionadaIdx >= 0 && this.backupUnidadInline) {
+      const u = this.unidades[this.unidadSeleccionadaIdx];
+      u.codigo = this.backupUnidadInline.codigo;
+      u.ciudad = this.backupUnidadInline.ciudad;
+      u.descripcion = this.backupUnidadInline.descripcion;
+    }
+    this.editandoUnidadInline = false;
+    this.backupUnidadInline = null;
+    this.mensaje = 'Edición cancelada.';
+  }
+
+  grabarUnidad(): void {
+    const codigo = String(this.formUnidad.codigo || '').trim();
+    const ciudad = String(this.formUnidad.ciudad || '').trim();
+    const descripcion = String(this.formUnidad.descripcion || '').trim();
+
+    if (!codigo || !descripcion) {
+      alert('Unidad Administrativa y Descripción son obligatorios.');
+      return;
+    }
+
+    // Valida duplicado sin importar mayúsculas/minúsculas
+    const existeDuplicado = this.unidades.some((x) => {
+      return (
+        String(x.codigo || '').trim().toUpperCase() === codigo.toUpperCase() ||
+        String(x.descripcion || '').trim().toUpperCase() === descripcion.toUpperCase()
+      );
+    });
+
+    if (existeDuplicado) {
+      alert(`Ya existe la unidad con el código "${codigo}" o la descripción "${descripcion}".`);
+      return;
+    }
+
+    this.unidades.push({ codigo, ciudad, descripcion, activa: false });
+    this.unidadSeleccionadaIdx = this.unidades.length - 1;
+    this.mensaje = `Unidad ${codigo} registrada correctamente.`;
+
+    this.mostrarModalUnidad = false;
+    this.guardarDatos();
+  }
+
+  cerrarModalUnidad(): void {
+    this.mostrarModalUnidad = false;
+  }
+
+  eliminarUnidadSeleccionada(): void {
+    if (this.editandoUnidadInline) return;
+    if (this.unidadSeleccionadaIdx < 0 || !this.unidades[this.unidadSeleccionadaIdx]) {
+      this.mensaje = 'Seleccione una unidad de la tabla para eliminar.';
+      return;
+    }
+    const ok = confirm('¿Está seguro de eliminar esta unidad administrativa?');
+    if (!ok) return;
+
+    const eliminada = this.unidades[this.unidadSeleccionadaIdx];
+    this.unidades.splice(this.unidadSeleccionadaIdx, 1);
+    this.unidadSeleccionadaIdx = -1;
+
+    if (eliminada.activa) {
+      localStorage.removeItem('vsiaf_unidad_activa');
+      window.dispatchEvent(new Event('vsiaf-unidad-cambiada'));
+    }
+
+    this.guardarDatos();
+    this.mensaje = `Unidad ${eliminada.codigo} eliminada.`;
+  }
+
+  seleccionarUnidadActiva(): void {
+    if (this.editandoUnidadInline) return;
+    if (this.unidadSeleccionadaIdx < 0 || !this.unidades[this.unidadSeleccionadaIdx]) {
+      this.mensaje = 'Haga clic en una fila de la tabla para seleccionarla como unidad activa.';
+      return;
+    }
+    const u = this.unidades[this.unidadSeleccionadaIdx];
+    this.unidades.forEach((x) => (x.activa = false));
+    u.activa = true;
+    localStorage.setItem('vsiaf_unidad_activa', `${u.codigo} - ${u.descripcion}`);
+    window.dispatchEvent(new Event('vsiaf-unidad-cambiada'));
+    this.guardarDatos();
+    this.mensaje = `Unidad activa seleccionada: ${u.codigo} - ${u.descripcion}.`;
+  }
+
+  salirModulo(): void {
+    if (this.editandoUnidadInline) {
+      this.cancelarEdicionUnidadInline();
+    }
+    this.router.navigateByUrl('/home');
+  }
+// 7. LOCALIZACIÓN BD (LOCALIZACIÓN DE ARCHIVOS)
+  directorioBd = localStorage.getItem('vsiaf_directorio_bd') || 'c:\\vsiaf\\';
+  modoRed = 'LOCAL';
+  mostrarModalDirectorio = false;
+  unidadDisco = 'c:';
+  unidadesDisco = ['c:', 'd:', 'e:'];
+  carpetasSimuladas = [
+    'c:\\vsiaf\\',
+    'c:\\vsiaf\\backups\\',
+    'c:\\vsiaf\\images\\',
+    'c:\\vsiaf\\libs\\',
+    'c:\\vsiaf\\snlp\\',
+    'c:\\vsiaf\\themes\\',
+    'c:\\vsiaf\\uninstall\\'
+  ];
+  carpetaTemporalSeleccionada = 'c:\\vsiaf\\';
+  mostrarModalReinicio = false;
+
+  abrirSelectorDirectorio(): void {
+    this.carpetaTemporalSeleccionada = this.directorioBd;
+    this.mostrarModalDirectorio = true;
+  }
+
+  onCambioUnidadDisco(): void {
+    const base = this.unidadDisco.toLowerCase();
+    this.carpetasSimuladas = [
+      `${base}\\vsiaf\\`,
+      `${base}\\vsiaf\\backups\\`,
+      `${base}\\vsiaf\\images\\`,
+      `${base}\\vsiaf\\libs\\`,
+      `${base}\\vsiaf\\snlp\\`,
+      `${base}\\vsiaf\\themes\\`,
+      `${base}\\vsiaf\\uninstall\\`
+    ];
+    this.carpetaTemporalSeleccionada = this.carpetasSimuladas[0];
+  }
+
+  confirmarDirectorio(): void {
+    if (this.carpetaTemporalSeleccionada) {
+      this.directorioBd = this.carpetaTemporalSeleccionada;
+    }
+    this.mostrarModalDirectorio = false;
+  }
+
+  grabarLocalizacionBd(): void {
+    if (!this.directorioBd.trim()) {
+      alert('Debe especificar un directorio válido.');
+      return;
+    }
+    localStorage.setItem('vsiaf_directorio_bd', this.directorioBd.trim());
+    this.mostrarModalReinicio = true;
+  }
+
+  aceptarReinicioSistema(): void {
+    this.mostrarModalReinicio = false;
+    window.location.href = '/';
+  }
   ngOnInit(): void {
     this.cargarDatos();
     if (this.backups.length === 0) {
@@ -149,11 +1933,20 @@ export class ModuloVistaComponent implements OnInit {
         }
       ];
     }
-    this.route.data.subscribe((d) => {
-      this.modulo = d['modulo'] || '';
-      this.mensaje = '';
-      this.reporteGenerado = null;
-    });
+this.route.data.subscribe((data) => {
+  this.modulo = data['modulo'] || '';
+});
+   this.cargarActivoEnFormulario(0);
+    if (!Array.isArray(this.gruposContables) || this.gruposContables.length < 38) {
+  // Conserva los auxiliares que ya creaste y completa los 38 grupos oficiales
+  const mapaActual = new Map((this.gruposContables || []).map((g: any) => [Number(g.codigo), g]));
+  this.gruposContables = GRUPOS_CONTABLES_VSIAF.map((base) => {
+    const existente: any = mapaActual.get(base.codigo);
+return existente
+  ? { ...base, observaciones: existente.observaciones || '', auxiliares: existente.auxiliares || base.auxiliares }
+  : { ...base, observaciones: '', auxiliares: [...base.auxiliares] };  });
+  this.guardarDatos();
+}
   }
 
   private crearSnapshotActual(): any {
@@ -162,11 +1955,11 @@ export class ModuloVistaComponent implements OnInit {
         activos: this.activos,
         gruposContables: this.gruposContables,
         oficinas: this.oficinas,
-        gestionActual: this.gestionActual,
-        gestionesCerradas: this.gestionesCerradas,
-        usuarios: this.usuarios,
+        gestionActual: this.gestionActiva,
+        gestionesCerradas: this.gestionesDisponibles,
+        usuarios: this.usuariosSeguridad,
         unidades: this.unidades,
-        directorioBD: this.directorioBD,
+        directorioBds: this.directorioBd,
         modoRed: this.modoRed
       })
     );
@@ -194,12 +1987,12 @@ export class ModuloVistaComponent implements OnInit {
         this.oficinas = data.oficinas;
         this.oficinaActiva = this.oficinas[0];
       }
-      if (data.gestionActual) this.gestionActual = data.gestionActual;
-      if (data.gestionesCerradas) this.gestionesCerradas = data.gestionesCerradas;
-      if (data.usuarios) this.usuarios = data.usuarios;
+      if (data.gestionActual) this.gestionActiva = data.gestionActual;
+      if (data.gestionesCerradas) this.gestionesDisponibles = data.gestionesCerradas;
+      if (data.usuarios) this.usuariosSeguridad = data.usuarios;
       if (data.backups) this.backups = data.backups;
       if (data.unidades) this.unidades = data.unidades;
-      if (data.directorioBD) this.directorioBD = data.directorioBD;
+      if (data.directorioBD) this.directorioBd = data.directorioBD;
       if (typeof data.modoRed === 'boolean') this.modoRed = data.modoRed;
     } catch {
       // Mantiene valores por defecto si el almacenamiento está dañado
@@ -208,21 +2001,10 @@ export class ModuloVistaComponent implements OnInit {
 
   // --- MÉTODOS ACTIVOS FIJOS ---
   agregarActivo(): void {
-    if (!this.nuevoActivo.codigo || !this.nuevoActivo.descripcion) {
-      this.mensaje = 'Completa el Código y la Descripción del activo.';
-      return;
-    }
-    this.activos.unshift({ ...this.nuevoActivo, estadoRegistro: 'ELABORADO' });
-    this.nuevoActivo = { ...this.nuevoActivo, codigo: '', descripcion: '', costoInicial: 0 };
     this.guardarDatos();
     this.mensaje = 'Activo registrado y guardado en estado ELABORADO.';
   }
 
-  aprobarActivo(a: any): void {
-    a.estadoRegistro = 'APROBADO';
-    this.guardarDatos();
-    this.mensaje = `Activo ${a.codigo} APROBADO. Ahora es oficial y no puede eliminarse.`;
-  }
 
   eliminarActivo(index: number): void {
     if (this.activos[index].estadoRegistro === 'APROBADO') {
@@ -234,372 +2016,124 @@ export class ModuloVistaComponent implements OnInit {
     this.mensaje = 'Registro en estado ELABORADO eliminado.';
   }
 
-  // --- MÉTODOS GRUPOS Y AUXILIARES ---
-  agregarAuxiliar(): void {
-    if (!this.nuevoAuxiliar.trim()) return;
-    this.grupoSeleccionado.auxiliares.push(this.nuevoAuxiliar.trim().toUpperCase());
-    this.nuevoAuxiliar = '';
-    this.guardarDatos();
-    this.mensaje = 'Auxiliar agregado y guardado.';
-  }
-
-  eliminarAuxiliar(idx: number): void {
-    this.grupoSeleccionado.auxiliares.splice(idx, 1);
-    this.guardarDatos();
-    this.mensaje = 'Auxiliar eliminado.';
-  }
-
-  // --- MÉTODOS OFICINAS Y RESPONSABLES ---
-  agregarOficina(): void {
-    if (!this.nuevaOficina.nombre.trim()) return;
-    const nueva = {
-      codigo: this.oficinas.length + 1,
-      nombre: this.nuevaOficina.nombre,
-      observacion: this.nuevaOficina.observacion,
-      estado: 'ACTIVO' as 'ACTIVO' | 'INACTIVO',
-      responsables: []
-    };
-    this.oficinas.push(nueva);
-    this.oficinaActiva = nueva;
-    this.nuevaOficina = { nombre: '', observacion: '' };
-    this.guardarDatos();
-    this.mensaje = 'Oficina registrada y guardada en estado ACTIVO.';
-  }
-
-  agregarResponsable(): void {
-    if (!this.nuevoResponsable.nombre || !this.nuevoResponsable.ci) {
-      this.mensaje = 'Nombre y Carnet de Identidad son obligatorios.';
-      return;
-    }
-    this.oficinaActiva.responsables.push({
-      codigo: this.oficinaActiva.responsables.length + 1,
-      ...this.nuevoResponsable,
-      estado: 'ACTIVO'
-    });
-    this.nuevoResponsable = { nombre: '', cargo: '', ci: '', expedido: 'PT' };
-    this.guardarDatos();
-    this.mensaje = 'Responsable registrado y guardado.';
-  }
-
-  toggleEstado(item: { estado: 'ACTIVO' | 'INACTIVO' }): void {
-    item.estado = item.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
-    this.guardarDatos();
-  }
-
-  // --- 4. MÉTODOS GENERAR REPORTES (FUNCIONAL) ---
-  generarReporte(): void {
-    const sel = this.filtroReporte.seleccionado;
-    const fechaHoy = new Date().toLocaleDateString();
-
-    // Rep.11 consulta en vivo al backend Spring Boot
-    if (sel.startsWith('Rep.11')) {
-      this.http.get<any[]>('https://vsiaf-backend-examenfinal.onrender.com/').subscribe({
-        next: (datos) => {
-          const filas = datos.map((u) => [u.id, u.fecha, u.indice]);
-          this.finalizarReporte({
-            titulo: sel,
-            columnas: ['ID', 'FECHA', 'ÍNDICE UFV'],
-            filas,
-            fecha: fechaHoy,
-            totalRegistros: filas.length
-          });
-        },
-        error: () => {
-          this.mensaje = 'No se pudo conectar con Spring Boot (localhost:8081/api/ufv) para el Rep.11.';
-        }
-      });
-      return;
-    }
-
-    // Rep.7 Responsables por Oficina
-    if (sel.startsWith('Rep.7')) {
-      const filas: (string | number)[][] = [];
-      this.oficinas.forEach((o) => {
-        o.responsables.forEach((r) => {
-          filas.push([o.nombre, r.nombre, r.cargo, `${r.ci} ${r.expedido}`, r.estado]);
-        });
-      });
-      this.finalizarReporte({
-        titulo: sel,
-        columnas: ['OFICINA', 'RESPONSABLE', 'CARGO', 'C.I.', 'ESTADO'],
-        filas,
-        fecha: fechaHoy,
-        totalRegistros: filas.length
-      });
-      return;
-    }
-
-    // Filtrar activos por rango de años
-    const activosFiltrados = this.activos.filter((a) => {
-      const anio = Number((a.fechaIncorp || '2026').slice(0, 4));
-      return anio >= this.filtroReporte.anioInicio && anio <= this.filtroReporte.anioFin;
-    });
-
-    // Rep.6 o Rep.15 Resumen por Grupo Contable
-    if (sel.startsWith('Rep.6') || sel.startsWith('Rep.15')) {
-      const mapa = new Map<string, { cant: number; costo: number }>();
-      activosFiltrados.forEach((a) => {
-        const prev = mapa.get(a.grupo) || { cant: 0, costo: 0 };
-        mapa.set(a.grupo, { cant: prev.cant + 1, costo: prev.costo + Number(a.costoInicial || 0) });
-      });
-      const filas: (string | number)[][] = [];
-      let totalCant = 0;
-      let totalCosto = 0;
-      mapa.forEach((val, grupo) => {
-        totalCant += val.cant;
-        totalCosto += val.costo;
-        filas.push([grupo, val.cant, val.costo.toFixed(2)]);
-      });
-      filas.push(['TOTALES', totalCant, totalCosto.toFixed(2)]);
-
-      this.finalizarReporte({
-        titulo: sel,
-        columnas: ['GRUPO CONTABLE', 'CANTIDAD', 'COSTO TOTAL (Bs)'],
-        filas,
-        fecha: fechaHoy,
-        totalRegistros: activosFiltrados.length
-      });
-      return;
-    }
-
-    // Resto de reportes de inventario (ordenados según selección)
-    const ordenados = [...activosFiltrados].sort((a, b) => {
-      if (sel.includes('Grupo')) return a.grupo.localeCompare(b.grupo);
-      if (sel.includes('Oficina')) return a.oficina.localeCompare(b.oficina);
-      return a.codigo.localeCompare(b.codigo);
-    });
-
-    const filas = ordenados.map((a) => [
-      a.codigo,
-      a.descripcion,
-      a.grupo,
-      a.oficina,
-      a.responsable,
-      a.fechaIncorp,
-      Number(a.costoInicial).toFixed(2),
-      a.estadoRegistro
-    ]);
-
-    this.finalizarReporte({
-      titulo: sel,
-      columnas: ['CÓDIGO', 'DESCRIPCIÓN', 'GRUPO', 'OFICINA', 'RESPONSABLE', 'INCORP.', 'COSTO (Bs)', 'INSTANCIA'],
-      filas,
-      fecha: fechaHoy,
-      totalRegistros: filas.length
-    });
-  }
-
-  private finalizarReporte(rep: ReporteGenerado): void {
-    this.reporteGenerado = rep;
-
-    if (this.filtroReporte.destino === 'Excel') {
-      this.exportarReporteExcel(rep);
-      this.mensaje = `Reporte "${rep.titulo}" descargado en formato Excel (.csv).`;
-    } else if (this.filtroReporte.destino === 'Impresora (PDF)') {
-      this.imprimirReportePdf(rep);
-      this.mensaje = `Vista de impresión/PDF abierta para "${rep.titulo}".`;
-    } else {
-      this.mensaje = `Reporte "${rep.titulo}" generado en pantalla (${rep.totalRegistros} registros).`;
-    }
-  }
-
-  exportarReporteExcel(rep: ReporteGenerado): void {
-    const escapar = (v: string | number) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const lineas = [
-      rep.columnas.map(escapar).join(';'),
-      ...rep.filas.map((f) => f.map(escapar).join(';'))
-    ];
-    const blob = new Blob(['\uFEFF' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${rep.titulo.slice(0, 25).replace(/[^a-zA-Z0-9]/g, '_')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  imprimirReportePdf(rep: ReporteGenerado): void {
-    const win = window.open('', '_blank', 'width=960,height=700');
-    if (!win) {
-      this.mensaje = 'Permite ventanas emergentes en tu navegador para imprimir en PDF.';
-      return;
-    }
-    const headers = rep.columnas.map((c) => `<th>${c}</th>`).join('');
-    const rows = rep.filas
-      .map((f) => `<tr>${f.map((c) => `<td>${c}</td>`).join('')}</tr>`)
-      .join('');
-
-    win.document.write(`
-      <html>
-        <head>
-          <title>${rep.titulo}</title>
-          <style>
-            body { font-family: Arial, sans-serif; padding: 24px; color: #111; }
-            h2 { margin: 0 0 4px 0; color: #143a6d; }
-            .meta { font-size: 12px; color: #444; margin-bottom: 16px; }
-            table { width: 100%; border-collapse: collapse; font-size: 12px; }
-            th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
-            th { background: #143a6d; color: #fff; }
-          </style>
-        </head>
-        <body>
-          <h2>vSIAF 2.0 — ${rep.titulo}</h2>
-          <div class="meta">
-            <strong>ENTIDAD:</strong> 143 - Universidad Autónoma Tomás Frías &nbsp;|&nbsp;
-            <strong>UNIDAD:</strong> SIS - Ingeniería de Sistemas &nbsp;|&nbsp;
-            <strong>FECHA:</strong> ${rep.fecha} &nbsp;|&nbsp;
-            <strong>PERÍODO:</strong> ${this.filtroReporte.anioInicio} - ${this.filtroReporte.anioFin}
-          </div>
-          <table>
-            <thead><tr>${headers}</tr></thead>
-            <tbody>${rows || '<tr><td colspan="10">Sin registros en este período.</td></tr>'}</tbody>
-          </table>
-          <script>window.onload = () => { window.print(); };</script>
-        </body>
-      </html>
-    `);
-    win.document.close();
-  }
-
-  // --- MÉTODOS ADMINISTRADORES ---
-  irAUfv(): void {
-    this.router.navigateByUrl('/indices-ufv');
-  }
-
-  cerrarGestion(): void {
-    const pendientes = this.activos.some((a) => a.estadoRegistro === 'ELABORADO');
-    if (pendientes) {
-      this.mensaje = 'No se puede cerrar la gestión: existen activos en estado ELABORADO.';
-      return;
-    }
-    this.gestionesCerradas.push(this.gestionActual);
-    this.gestionActual++;
-    this.guardarDatos();
-    this.mensaje = `Cierre de gestión concluido. Nueva gestión vigente: ${this.gestionActual}.`;
-  }
-
-  agregarUsuario(): void {
-    if (!this.nuevoUsuario.usuario || !this.nuevoUsuario.nombre) return;
-    this.usuarios.push({ usuario: this.nuevoUsuario.usuario, nombre: this.nuevoUsuario.nombre, tipo: this.nuevoUsuario.tipo });
-    this.nuevoUsuario = { usuario: '', nombre: '', password: '', tipo: 'Operador' };
-    this.guardarDatos();
-    this.mensaje = 'Usuario creado y guardado en Seguridad.';
-  }
-
-  // --- 6. MÉTODOS RESPALDOS BD (FUNCIONAL) ---
-  crearBackup(): void {
-    if (!this.nuevoBackup.nombre.trim()) {
-      this.mensaje = 'Ingresa un nombre para el archivo de respaldo.';
-      return;
-    }
-    const nombreZip = this.nuevoBackup.nombre.trim().toUpperCase().replace('.ZIP', '') + '.ZIP';
-    this.backups.unshift({
-      archivo: nombreZip,
-      fecha: new Date().toLocaleDateString(),
-      hora: new Date().toLocaleTimeString(),
-      usuario: 'admin',
-      descripcion: this.nuevoBackup.descripcion.trim() || 'Respaldo manual',
-      snapshot: this.crearSnapshotActual()
-    });
-    this.nuevoBackup = { nombre: '', descripcion: '' };
-    this.guardarDatos();
-    this.mensaje = `BACKUP: Respaldo ${nombreZip} creado con copia completa de los datos actuales.`;
-  }
-
-  restaurarBackup(b: any): void {
-    if (!b.snapshot) {
-      this.mensaje = 'Este respaldo no contiene datos restaurables.';
-      return;
-    }
-    const snap = JSON.parse(JSON.stringify(b.snapshot));
-    if (snap.activos) this.activos = snap.activos;
-    if (snap.gruposContables) {
-      this.gruposContables = snap.gruposContables;
-      this.grupoSeleccionado = this.gruposContables[1] || this.gruposContables[0];
-    }
-    if (snap.oficinas) {
-      this.oficinas = snap.oficinas;
-      this.oficinaActiva = this.oficinas[0];
-    }
-    if (snap.gestionActual) this.gestionActual = snap.gestionActual;
-    if (snap.gestionesCerradas) this.gestionesCerradas = snap.gestionesCerradas;
-    if (snap.usuarios) this.usuarios = snap.usuarios;
-    if (snap.unidades) this.unidades = snap.unidades;
-    if (snap.directorioBD) this.directorioBD = snap.directorioBD;
-    if (typeof snap.modoRed === 'boolean') this.modoRed = snap.modoRed;
-
-    this.guardarDatos();
-    this.mensaje = `Base de datos restaurada correctamente desde ${b.archivo}.`;
-  }
-
-  descargarBackup(b: any): void {
-    const contenido = JSON.stringify(b, null, 2);
-    const blob = new Blob([contenido], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = b.archivo.replace('.ZIP', '.vsiaf.json');
-    a.click();
-    URL.revokeObjectURL(url);
-    this.mensaje = `Respaldo ${b.archivo} copiado (descargado) a tu equipo.`;
-  }
-
-  importarBackup(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result));
-        if (!parsed.snapshot) {
-          this.mensaje = 'El archivo seleccionado no es un respaldo válido del vSIAF.';
-          return;
-        }
-        this.backups.unshift({
-          archivo: parsed.archivo || file.name.toUpperCase(),
-          fecha: parsed.fecha || new Date().toLocaleDateString(),
-          hora: parsed.hora || new Date().toLocaleTimeString(),
-          usuario: parsed.usuario || 'admin',
-          descripcion: parsed.descripcion || 'Importado desde equipo',
-          snapshot: parsed.snapshot
-        });
-        this.guardarDatos();
-        this.mensaje = `Archivo ${file.name} importado. Haz clic en "Restaurar" para cargar sus datos.`;
-      } catch {
-        this.mensaje = 'Error al leer el archivo de respaldo.';
-      }
-      input.value = '';
-    };
-    reader.readAsText(file);
-  }
-
-  eliminarBackup(idx: number): void {
-    this.backups.splice(idx, 1);
-    this.guardarDatos();
-    this.mensaje = 'Archivo de respaldo eliminado.';
-  }
-
   // --- MÉTODOS UNIDAD ADMINISTRATIVA ---
-  agregarUnidad(): void {
-    if (!this.nuevaUnidad.codigo || !this.nuevaUnidad.descripcion) return;
-    this.unidades.push({ ...this.nuevaUnidad, activa: false });
-    this.nuevaUnidad = { codigo: '', descripcion: '', ciudad: 'POTOSI' };
-    this.guardarDatos();
-    this.mensaje = 'Unidad Administrativa registrada y guardada.';
-  }
+
 
   seleccionarUnidad(u: any): void {
     this.unidades.forEach((x) => (x.activa = false));
     u.activa = true;
+    localStorage.setItem('vsiaf_unidad_activa', `${u.codigo} - ${u.descripcion}`);
+    window.dispatchEvent(new Event('vsiaf-unidad-cambiada'));
     this.guardarDatos();
     this.mensaje = `Unidad activa seleccionada: ${u.codigo} - ${u.descripcion}.`;
+  }
+
+  eliminarUnidad(u: any): void {
+    if (u.activa) {
+      this.mensaje = 'No puedes eliminar la unidad que está actualmente seleccionada.';
+      return;
+    }
+    this.unidades = this.unidades.filter((x) => x !== u);
+    this.guardarDatos();
+    this.mensaje = `Unidad ${u.codigo} eliminada.`;
   }
 
   // --- MÉTODOS LOCALIZACIÓN BD ---
   guardarLocalizacion(): void {
     this.guardarDatos();
-    this.mensaje = `Directorio de BD guardado: ${this.directorioBD} (${this.modoRed ? 'Modo Multiusuario RED' : 'Modo Local'}).`;
+    this.mensaje = `Directorio de BD guardado: ${this.directorioBd} (${this.modoRed ? 'Modo Multiusuario RED' : 'Modo Local'}).`;
+  }
+  // --- VALIDADOR DE ERRORES HTTP (EVITA 409 / DUPLICADOS) ---
+  manejarErrorHttp(err: any, contexto: string): void {
+    if (err?.status === 409) {
+      this.mensaje = `ERROR 409 (Duplicidad): Ya existe un registro con ese código o clave en ${contexto}.`;
+    } else if (err?.status === 400) {
+      this.mensaje = `ERROR 400: Datos inválidos en ${contexto}. Verifique los campos obligatorios.`;
+    } else {
+      this.mensaje = `Error de comunicación en ${contexto} (${err?.status || 'sin conexión'}).`;
+    }
+  }
+
+  // --- REGLAS DEL MANUAL VSIAF 2.0 ---
+
+  // 1. Activos Fijos: validar antes de guardar (Nuevo / Modificar / Duplicar)
+  validarActivoFijo(activo: any, esNuevo: boolean): string | null {
+    const cod = String(activo.codigo || '').trim().toUpperCase();
+    if (!cod) return 'El CÓDIGO del activo fijo es obligatorio.';
+    if (esNuevo && this.activos.some((a: any) => String(a.codigo).trim().toUpperCase() === cod)) {
+      return `Error de duplicación: El código "${cod}" ya existe en la base de datos.`;
+    }
+    if (!String(activo.descripcion || '').trim()) return 'La DESCRIPCIÓN del bien es obligatoria.';
+    if (!activo.grupoCodigo) return 'Debe seleccionar un GRUPO CONTABLE.';
+    if (!activo.auxiliarCodigo) return 'Debe seleccionar un AUXILIAR.';
+    if (!activo.oficinaCodigo) return 'Debe seleccionar una OFICINA.';
+    if (!activo.responsableCodigo) return 'Debe seleccionar un RESPONSABLE.';
+    if (!['Bueno', 'Regular', 'Malo'].includes(activo.estadoActivo)) {
+      return 'Debe seleccionar un ESTADO ACTIVO válido (Bueno, Regular o Malo).';
+    }
+    if (!String(activo.orgFinanciador || '').trim()) {
+      return 'Debe seleccionar un Organismo Financiador (campo obligatorio en vSIAF 2.0).';
+    }
+    if (Number(activo.costoInicial) <= 0) return 'El COSTO INICIAL debe ser mayor a 0.';
+    return null;
+  }
+
+  // 2. Activos Fijos: solo se puede eliminar si está en estado ELABORADO
+  puedeEliminarActivo(activo: any): boolean {
+    const estado = String(activo?.estadoRegistro || activo?.estado || '').toUpperCase();
+    if (estado !== 'ELABORADO') {
+      alert(`Operación denegada: No se puede eliminar un activo en estado ${estado || 'APROBADO'}. Solo se permite eliminar registros en estado ELABORADO.`);
+      return false;
+    }
+    return true;
+  }
+
+  // 3. Oficinas y Responsables: prohibido inactivar si tienen activos relacionados
+  puedeInactivarOficina(codigoOficina: number): boolean {
+    const tieneActivos = this.activos.some((a: any) => Number(a.oficinaCodigo) === Number(codigoOficina));
+    if (tieneActivos) {
+      alert('No se puede inactivar esta oficina ya que tiene activos relacionados.');
+      return false;
+    }
+    return true;
+  }
+
+  puedeInactivarResponsable(codigoResponsable: number): boolean {
+    const tieneActivos = this.activos.some((a: any) => Number(a.responsableCodigo) === Number(codigoResponsable));
+    if (tieneActivos) {
+      alert('No se puede inactivar el responsable ya que tiene activos relacionados.');
+      return false;
+    }
+    return true;
+  }
+
+  validarResponsable(resp: any): string | null {
+    if (!String(resp.nombre || '').trim()) return 'El nombre del Responsable es obligatorio.';
+    if (!String(resp.cargo || '').trim()) return 'El Cargo es obligatorio.';
+    if (!String(resp.ci || '').trim()) return 'El Carnet de Identidad (CI) es obligatorio en vSIAF 2.0.';
+    if (!String(resp.expedido || '').trim()) return 'La Procedencia (Expedido) es obligatoria en vSIAF 2.0.';
+    return null;
+  }
+
+  // 4. Grupos y Auxiliares: prohibido eliminar auxiliar con activos relacionados
+  puedeEliminarAuxiliar(codigoGrupo: number, codigoAuxiliar: number): boolean {
+    const tieneDependencias = this.activos.some(
+      (a: any) => Number(a.grupoCodigo) === Number(codigoGrupo) && Number(a.auxiliarCodigo) === Number(codigoAuxiliar)
+    );
+    if (tieneDependencias) {
+      alert('No se puede Eliminar este Auxiliar por existir Dependencias.');
+      return false;
+    }
+    return true;
+  }
+
+  // 5. Cierre de Gestión: prohibido cerrar si hay activos en estado ELABORADO
+  puedeCerrarGestion(): boolean {
+    const pendientes = this.activos.filter((a: any) => a.estadoRegistro === 'ELABORADO').length;
+    if (pendientes > 0) {
+      alert(`No se puede cerrar la gestión: existen ${pendientes} activo(s) en estado ELABORADO. Debe aprobarlos o depurarlos primero.`);
+      return false;
+    }
+    return true;
   }
 }

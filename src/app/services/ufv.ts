@@ -14,7 +14,8 @@ export interface IndiceUfv {
 })
 export class UfvService {
   // AQUÍ VA LA DIRECCIÓN DE TU BACKEND (SPRING BOOT)
-  private apiUrl = 'http://localhost:8081/api/ufv';
+  //private apiUrl = 'http://localhost:8081/api/ufv';
+  private apiUrl = 'https://vsiaf-backend-examenfinal.onrender.com/';
 
   constructor(private http: HttpClient) {}
 

@@ -1,272 +1,93 @@
-:host {
-  display: block;
-  width: 100%;
-  height: 100%;
-  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+.ufv-window {
+  max-width: 680px;
+  margin: 40px auto;
 }
 
-.ufv-hero-container {
-  min-height: 100%;
-  width: 100%;
-  background-color: #4695e6;
-  background-image: url('/assets/images/fondo-ufv.jpg');
-  background-size: cover;
-  background-position: center;
-  background-attachment: fixed;
-  position: relative;
+.ufv-box {
+  border: 1px solid #3c6996;
+  border-radius: 5px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  background: #f4f7fb;
 }
 
-.ufv-overlay {
-  min-height: 100%;
-  padding: 2.5rem 3rem;
-  background: linear-gradient(
-    180deg,
-    rgba(30, 100, 185, 0.25) 0%,
-    rgba(15, 45, 85, 0.45) 100%
-  );
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
-}
-
-/* Header editorial inspirado en la imagen */
-.ufv-header {
-  color: #ffffff;
-  max-width: 1100px;
-  width: 100%;
-  margin: 0 auto;
-}
-
-.ufv-meta {
+.ufv-inputs-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  opacity: 0.9;
-  margin-bottom: 0.5rem;
-}
-
-.ufv-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 2px solid #ffffff;
-  display: inline-block;
-}
-
-.ufv-title {
-  font-size: clamp(2.8rem, 6vw, 4.8rem);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1;
-  margin: 0 0 0.75rem 0;
-  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
-}
-
-.ufv-subtitle {
-  font-size: 0.8rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  margin: 0;
-  max-width: 480px;
-  line-height: 1.5;
-  opacity: 0.92;
-}
-
-/* Contenido principal */
-.ufv-content {
-  max-width: 1100px;
-  width: 100%;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.ufv-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 1.25rem;
-}
-
-/* Tarjetas Glassmorphism */
-.glass-card {
-  background: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  border-radius: 16px;
-  padding: 1.25rem 1.5rem;
-  box-shadow: 0 10px 30px rgba(10, 35, 70, 0.14);
-}
-
-.card-label {
-  display: block;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: #1e4d8c;
-  margin-bottom: 0.85rem;
-}
-
-.input-group {
-  display: flex;
+  gap: 12px;
   flex-wrap: wrap;
-  gap: 0.6rem;
+}
+
+.ufv-group {
+  display: flex;
   align-items: center;
-}
+  gap: 6px;
 
-.minimal-input {
-  flex: 1;
-  min-width: 130px;
-  padding: 0.6rem 0.85rem;
-  border: 1px solid #d0dce8;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.95);
-  font-size: 0.9rem;
-  color: #0f2540;
-  outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
-
-  &:focus {
-    border-color: #2b7de9;
-    box-shadow: 0 0 0 3px rgba(43, 125, 233, 0.15);
-  }
-}
-
-/* Botones */
-.btn-solid {
-  background: #143a6d;
-  color: #ffffff;
-  border: none;
-  padding: 0.62rem 1.15rem;
-  border-radius: 10px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s, transform 0.15s;
-
-  &:hover {
-    background: #1d5299;
-    transform: translateY(-1px);
-  }
-}
-
-.btn-ghost {
-  background: transparent;
-  color: #143a6d;
-  border: 1px solid #b5c8de;
-  padding: 0.6rem 1rem;
-  border-radius: 10px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
-
-  &:hover {
-    background: rgba(20, 58, 109, 0.08);
-  }
-}
-
-/* Alerta */
-.ufv-alert {
-  background: rgba(220, 38, 38, 0.9);
-  color: #ffffff;
-  padding: 0.75rem 1.25rem;
-  border-radius: 12px;
-  font-size: 0.85rem;
-  font-weight: 500;
-  backdrop-filter: blur(8px);
-}
-
-/* Tabla */
-.table-card {
-  padding: 0.5rem 1.5rem 1rem 1.5rem;
-  overflow-x: auto;
-}
-
-.minimal-table {
-  width: 100%;
-  border-collapse: collapse;
-  color: #0f2540;
-
-  th {
-    text-align: left;
-    font-size: 0.72rem;
+  label {
     font-weight: 700;
-    letter-spacing: 0.08em;
-    color: #5b728f;
-    padding: 1rem 0.75rem;
-    border-bottom: 1px solid #dce6f0;
-  }
-
-  td {
-    padding: 0.9rem 0.75rem;
-    font-size: 0.92rem;
-    border-bottom: 1px solid #edf2f7;
-  }
-
-  tbody tr {
-    transition: background 0.15s;
-
-    &:hover {
-      background: rgba(43, 125, 233, 0.05);
-    }
-
-    &:last-child td {
-      border-bottom: none;
-    }
+    color: #0e2849;
+    font-size: 12px;
   }
 }
 
-.id-col {
-  color: #6b7f99;
-  font-weight: 600;
-}
-
-.indice-col {
-  font-weight: 700;
-  color: #143a6d;
-  font-variant-numeric: tabular-nums;
-}
-
-.text-right,
-.actions-col {
+.ufv-num-sm {
+  width: 42px;
   text-align: right;
-  white-space: nowrap;
 }
 
-.btn-action {
-  background: transparent;
-  border: none;
-  padding: 0.35rem 0.7rem;
-  border-radius: 8px;
-  font-size: 0.8rem;
-  font-weight: 600;
+.ufv-num-md {
+  width: 64px;
+  text-align: right;
+}
+
+.ufv-valor {
+  font-weight: 700;
+  color: #12335e;
+  font-size: 13px;
+  min-width: 75px;
+  display: inline-block;
+  text-align: right;
+}
+
+.ufv-actions-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* Botones azul oscuro brillante exactos de la ventana BUSQUEDA DE UFV's */
+.vsiaf-btn-dark {
+  font-family: Tahoma, Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  min-width: 74px;
+  padding: 4px 12px;
+  border: 1px solid #0e2849;
+  border-radius: 3px;
   cursor: pointer;
-  margin-left: 0.35rem;
-  transition: background 0.2s;
+  background: linear-gradient(180deg, #6296c8 0%, #1c4c7a 48%, #0a2a4a 52%, #133c66 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 1px 2px rgba(0, 0, 0, 0.3);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.7);
 
-  &.edit {
-    color: #1e5bb8;
-    &:hover {
-      background: rgba(30, 91, 184, 0.1);
-    }
+  &:hover {
+    filter: brightness(1.12);
   }
 
-  &.delete {
-    color: #c81e1e;
-    &:hover {
-      background: rgba(200, 30, 30, 0.1);
-    }
+  &:active {
+    filter: brightness(0.92);
   }
 }
 
-.empty-state {
-  text-align: center;
-  padding: 2rem !important;
-  color: #6b7f99;
+.ufv-msg {
+  background: #fff8dc;
+  border: 1px solid #d4b85c;
+  padding: 5px 8px;
+  margin-bottom: 10px;
+  font-size: 11.5px;
+}
+
+.ufv-tabla-wrap {
+  max-height: 240px;
+  overflow-y: auto;
 }
