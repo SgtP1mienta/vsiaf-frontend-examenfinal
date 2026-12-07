@@ -341,39 +341,80 @@
   </div>
 </ng-container>
 <ng-container *ngIf="modulo === 'activos'">
-  <div class="vsiaf-window">
-    <div class="vsiaf-window-title">
+  <div
+    class="vsiaf-window"
+    [style.transform]="'translate(' + posVentanaActivos.x + 'px, ' + posVentanaActivos.y + 'px)'"
+  >
+    <div
+      class="vsiaf-window-title"
+      (mousedown)="iniciarArrastreActivos($event)"
+      style="cursor: move; user-select: none;"
+    >
       <span>ADMINISTRACIÓN DE ACTIVOS FIJOS</span>
     </div>
 
     <div class="vsiaf-window-body" style="display: flex; gap: 12px;">
       <!-- FORMULARIO PRINCIPAL -->
-      <div style="flex: 1;">
-        <div *ngIf="mensaje" style="background: #fff8dc; border: 1px solid #d4b85c; padding: 5px 8px; margin-bottom: 8px;">
-          {{ mensaje }}
-        </div>
+      <div style="flex: 1; min-width: 0;">
 
         <!-- Fila 1: Código e Incorporación -->
         <div style="display: flex; gap: 12px; flex-wrap: wrap; border: 1px solid #8faadc; padding: 8px; margin-bottom: 8px;">
           <div style="flex: 1; min-width: 220px;">
             <div class="vsiaf-field">
               <label style="min-width: 90px;">CÓDIGO:</label>
-              <input [(ngModel)]="formActivo.codigo" [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="flex: 1;" />
+              <input
+                [(ngModel)]="formActivo.codigo"
+                maxlength="15"
+                [readonly]="modoActivo !== 'NUEVO'"
+                [style.background]="modoActivo !== 'NUEVO' ? '#d9e8fb' : '#fff'"
+                style="flex: 1;"
+              />
             </div>
             <div class="vsiaf-field">
               <label style="min-width: 90px;">CÓDIGO ADI:</label>
-              <input [(ngModel)]="formActivo.codigoAdi" [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="flex: 1;" />
+              <input
+                [(ngModel)]="formActivo.codigoAdi"
+                maxlength="15"
+                [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'"
+                [style.background]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') ? '#d9e8fb' : '#fff'"
+                style="flex: 1;"
+              />
             </div>
           </div>
 
           <div style="flex: 1; min-width: 260px;">
-            <div class="vsiaf-field">
+            <div class="vsiaf-field" style="flex-wrap: wrap; gap: 4px;">
               <label>INCORPORACIÓN:</label>
-              <input [(ngModel)]="formActivo.incDia" (ngModelChange)="recalcularActivo()" [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="width: 34px; text-align: center;" />
-              <input [(ngModel)]="formActivo.incMes" (ngModelChange)="recalcularActivo()" [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="width: 34px; text-align: center;" />
-              <input [(ngModel)]="formActivo.incAnio" (ngModelChange)="recalcularActivo()" [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="width: 52px; text-align: center;" />
-              <label style="margin-left: 8px;">ÍNDICE UFV:</label>
-              <input type="number" step="0.00001" [(ngModel)]="formActivo.ufvIncorporacion" (ngModelChange)="recalcularActivo()" [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="width: 85px; text-align: right;" />
+              <input
+                [(ngModel)]="formActivo.incDia"
+                (ngModelChange)="recalcularActivo()"
+                [readonly]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')"
+                [style.background]="((modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')) ? '#d9e8fb' : '#fff'"
+                style="width: 32px; text-align: center;"
+              />
+              <input
+                [(ngModel)]="formActivo.incMes"
+                (ngModelChange)="recalcularActivo()"
+                [readonly]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')"
+                [style.background]="((modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')) ? '#d9e8fb' : '#fff'"
+                style="width: 32px; text-align: center;"
+              />
+              <input
+                [(ngModel)]="formActivo.incAnio"
+                maxlength="15"
+                (ngModelChange)="recalcularActivo()"
+                [readonly]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')"
+                [style.background]="((modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')) ? '#d9e8fb' : '#fff'"
+                style="width: 48px; text-align: center;"
+              />
+              <label style="margin-left: 6px;">ÍNDICE UFV:</label>
+              <input
+                type="number"
+                step="0.00001"
+                [value]="formActivo.ufvIncorporacion"
+                readonly
+                style="width: 78px; text-align: right; background: #d9e8fb;"
+              />
             </div>
           </div>
         </div>
@@ -382,79 +423,137 @@
         <div style="border: 1px solid #8faadc; padding: 8px; margin-bottom: 8px;">
           <div class="vsiaf-field">
             <label style="min-width: 110px;">DESCRIPCIÓN:</label>
-            <input [(ngModel)]="formActivo.descripcion" [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="flex: 1;" />
+            <input
+              [(ngModel)]="formActivo.descripcion"
+              [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'"
+              [style.background]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') ? '#d9e8fb' : '#fff'"
+              style="flex: 1;"
+            />
           </div>
 
           <div style="display: flex; gap: 14px; flex-wrap: wrap;">
             <div style="flex: 1.3; min-width: 280px;">
               <div class="vsiaf-field">
                 <label style="min-width: 110px;">GRUPO:</label>
-                <select [(ngModel)]="formActivo.grupoCodigo" (ngModelChange)="onCambioGrupoActivo()" [disabled]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="flex: 1;">
+                <select
+                  [(ngModel)]="formActivo.grupoCodigo"
+                  (ngModelChange)="onCambioGrupoActivo()"
+                  [disabled]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')"
+                  [style.background]="((modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')) ? '#d9e8fb' : '#fff'"
+                  style="flex: 1; min-width: 0; width: 0; max-width: 100%;"
+                >
                   <option [ngValue]="null">-- Seleccione Grupo --</option>
                   <option *ngFor="let g of gruposContables" [ngValue]="g.codigo">{{ g.codigo }} - {{ g.nombre }}</option>
                 </select>
               </div>
               <div class="vsiaf-field">
                 <label style="min-width: 110px;">AUXILIAR:</label>
-                <select [(ngModel)]="formActivo.auxiliarCodigo" [disabled]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="flex: 1;">
+                <select
+                  [(ngModel)]="formActivo.auxiliarCodigo"
+                  [disabled]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')"
+                  [style.background]="((modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')) ? '#d9e8fb' : '#fff'"
+                  style="flex: 1; min-width: 0; width: 0; max-width: 100%;"
+                >
                   <option [ngValue]="null">-- Seleccione Auxiliar --</option>
                   <option *ngFor="let a of auxiliaresDelGrupoActivo" [ngValue]="a.codigo">{{ a.codigo }} - {{ a.nombre }}</option>
                 </select>
               </div>
               <div class="vsiaf-field">
                 <label style="min-width: 110px;">OFICINA:</label>
-                <select [(ngModel)]="formActivo.oficinaCodigo" (ngModelChange)="onCambioOficinaActivo()" [disabled]="!estaEditandoActivo" style="flex: 1;">
+                <select
+                  [(ngModel)]="formActivo.oficinaCodigo"
+                  (ngModelChange)="onCambioOficinaActivo()"
+                  [disabled]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')"
+                  [style.background]="((modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')) ? '#d9e8fb' : '#fff'"
+                  style="flex: 1; min-width: 0; width: 0; max-width: 100%;"
+                >
                   <option [ngValue]="null">-- Seleccione Oficina --</option>
                   <option *ngFor="let o of oficinas" [ngValue]="o.codigo">{{ o.codigo }} - {{ o.nombre }}</option>
                 </select>
               </div>
               <div class="vsiaf-field">
                 <label style="min-width: 110px;">RESPONSABLE:</label>
-                <select [(ngModel)]="formActivo.responsableCodigo" (ngModelChange)="onCambioResponsableActivo()" [disabled]="!estaEditandoActivo" style="flex: 1;">
+                <select
+                  [(ngModel)]="formActivo.responsableCodigo"
+                  (ngModelChange)="onCambioResponsableActivo()"
+                  [disabled]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')"
+                  [style.background]="((modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')) ? '#d9e8fb' : '#fff'"
+                  style="flex: 1; min-width: 0; width: 0; max-width: 100%;"
+                >
                   <option [ngValue]="null">-- Seleccione Responsable --</option>
                   <option *ngFor="let r of responsablesDeOficinaActiva" [ngValue]="r.codigo">{{ r.nombre }}</option>
                 </select>
               </div>
               <div class="vsiaf-field">
                 <label style="min-width: 110px;">CARGO:</label>
-                <input [value]="formActivo.cargo" readonly style="flex: 1; background: #eee;" />
+                <input [value]="formActivo.cargo" readonly style="flex: 1; background: #d9e8fb;" />
               </div>
               <div class="vsiaf-field">
                 <label style="min-width: 110px;">ESTADO ACTIVO:</label>
-                <select [(ngModel)]="formActivo.estadoActivo" [disabled]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="flex: 1;">
+                <select
+                  [(ngModel)]="formActivo.estadoActivo"
+                  [disabled]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'"
+                  [style.background]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') ? '#d9e8fb' : '#fff'"
+                  style="flex: 1;"
+                >
                   <option *ngFor="let est of estadosBien" [value]="est">{{ est }}</option>
                 </select>
               </div>
               <div class="vsiaf-field" style="align-items: flex-start;">
                 <label style="min-width: 110px;">OBSERVACIONES:</label>
-                <textarea [(ngModel)]="formActivo.observaciones" [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" rows="2" style="flex: 1;"></textarea>
+                <textarea
+                  [(ngModel)]="formActivo.observaciones"
+                  [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'"
+                  [style.background]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') ? '#d9e8fb' : '#fff'"
+                  rows="2"
+                  style="flex: 1;"
+                ></textarea>
               </div>
             </div>
 
             <!-- Columna Derecha: Checks, Estado, ID Bien -->
-            <div style="flex: 1; min-width: 220px;">
+            <div style="flex: 1; min-width: 220px; max-width: 100%; overflow: hidden;">
               <div style="display: flex; gap: 16px; margin-bottom: 10px;">
-                <label><input type="checkbox" [(ngModel)]="formActivo.depreciar" (ngModelChange)="recalcularActivo()" [disabled]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" /> DEPRECIAR</label>
-                <label><input type="checkbox" [(ngModel)]="formActivo.actualizar" (ngModelChange)="recalcularActivo()" [disabled]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" /> ACTUALIZAR</label>
+                <label><input type="checkbox" [checked]="formActivo.depreciar" disabled /> DEPRECIAR</label>
+                <label><input type="checkbox" [checked]="formActivo.actualizar" disabled /> ACTUALIZAR</label>
               </div>
 
-              <div style="font-size: 16px; font-weight: 800; color: #cc0000; margin: 10px 0;">
+              <div
+                style="font-size: 16px; font-weight: 800; margin: 10px 0;"
+                [style.color]="formActivo.estadoRegistro === 'APROBADO' ? '#1b7a2f' : (formActivo.estadoRegistro === 'BAJA' ? '#666666' : '#cc0000')"
+              >
                 {{ formActivo.estadoRegistro }}
               </div>
 
               <div class="vsiaf-field">
                 <label style="min-width: 115px;">ID BIEN:</label>
-                <input [(ngModel)]="formActivo.idBien" [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="flex: 1;" />
+                <input
+                  [(ngModel)]="formActivo.idBien"
+                  [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'"
+                  [style.background]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') ? '#d9e8fb' : '#fff'"
+                  style="flex: 1;"
+                />
               </div>
               <div class="vsiaf-field">
                 <label style="min-width: 115px;">ORG. FINANCIADOR:</label>
-                <select [(ngModel)]="formActivo.orgFinanciador" [disabled]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="flex: 1;">
-                  <option *ngFor="let org of orgFinanciadores" [value]="org.codigo">{{ org.nombre }}</option>
+                <select
+                  [(ngModel)]="formActivo.orgFinanciador"
+                  [disabled]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'"
+                  [style.background]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') ? '#d9e8fb' : '#fff'"
+                  style="flex: 1; min-width: 0; width: 0; max-width: 100%; text-overflow: ellipsis;"
+                >
+                  <option [ngValue]="''">-- Seleccione Organismo --</option>
+                  <option *ngFor="let org of orgFinanciadores" [value]="org.codigo">{{ org.codigo }} | {{ org.nombre }}</option>
                 </select>
               </div>
               <div class="vsiaf-field">
                 <label style="min-width: 115px;">NRO CONVENIO:</label>
-                <input [(ngModel)]="formActivo.nroConvenio" [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="flex: 1;" />
+                <input
+                  [(ngModel)]="formActivo.nroConvenio"
+                  [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'"
+                  [style.background]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') ? '#d9e8fb' : '#fff'"
+                  style="flex: 1;"
+                />
               </div>
             </div>
           </div>
@@ -463,47 +562,61 @@
           <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid #ccc;">
             <div>
               <label style="display: block; font-size: 11px;">COSTO INICIAL</label>
-              <input type="number" step="0.01" [(ngModel)]="formActivo.costoInicial" (ngModelChange)="recalcularActivo()" [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="width: 105px; text-align: right;" />
+              <input
+                type="number"
+                step="0.01"
+                [(ngModel)]="formActivo.costoInicial"
+                (ngModelChange)="recalcularActivo()"
+                [readonly]="(modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')"
+                [style.background]="((modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR') || (modoActivo === 'MODIFICAR' && formActivo.estadoRegistro === 'APROBADO')) ? '#d9e8fb' : '#fff'"
+                style="width: 105px; text-align: right;"
+              />
             </div>
             <div>
               <label style="display: block; font-size: 11px;">DEP. ACU. INICIAL</label>
-              <input type="number" step="0.01" [(ngModel)]="formActivo.depAcuInicial" (ngModelChange)="recalcularActivo()" [readonly]="modoActivo !== 'NUEVO' && modoActivo !== 'MODIFICAR'" style="width: 105px; text-align: right;" />
+              <input
+                type="number"
+                step="0.01"
+                [value]="formActivo.depAcuInicial"
+                readonly
+                style="width: 105px; text-align: right; background: #d9e8fb;"
+              />
             </div>
             <div>
               <label style="display: block; font-size: 11px;">FACTOR ACTUAL</label>
-              <input [value]="formActivo.factorActual" readonly style="width: 95px; text-align: right; background: #eee;" />
+              <input [value]="formActivo.factorActual" readonly style="width: 95px; text-align: right; background: #d9e8fb;" />
             </div>
             <div style="margin-left: auto;">
               <label style="display: block; font-size: 11px;">VALOR ACTUAL</label>
-              <input [value]="formActivo.valorActual | number:'1.2-2'" readonly style="width: 115px; text-align: right; background: #eee; font-weight: 700;" />
+              <input [value]="formActivo.valorActual | number:'1.2-2'" readonly style="width: 115px; text-align: right; background: #d9e8fb; font-weight: 700;" />
             </div>
           </div>
         </div>
 
-        <!-- Fila 3: Depreciación y Fecha de Cálculo -->
+        <!-- Fila 3: Depreciación y Fecha de Cálculo (Intocables / Solo lectura) -->
         <div style="border: 1px solid #8faadc; padding: 8px; margin-bottom: 8px;">
           <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
             <div>
               <label style="font-size: 11px;">VIDA:</label>
-              <input [value]="formActivo.vidaAnios" readonly style="width: 45px; text-align: right; background: #eee;" /> Años
-              <input [value]="formActivo.vidaDias" readonly style="width: 50px; text-align: right; background: #eee;" /> días
+              <input [value]="formActivo.vidaAnios" readonly style="width: 45px; text-align: right; background: #d9e8fb;" /> Años
+              <input [value]="formActivo.vidaDias" readonly style="width: 50px; text-align: right; background: #d9e8fb;" /> días
             </div>
             <div>
               <label style="font-size: 11px;">% DEPRECIA.:</label>
-              <input [value]="formActivo.porcDeprecia" readonly style="width: 55px; text-align: right; background: #eee;" />
+              <input [value]="formActivo.porcDeprecia" readonly style="width: 55px; text-align: right; background: #d9e8fb;" />
             </div>
             <div>
               <label style="font-size: 11px;">DEP. GESTIÓN:</label>
-              <input [value]="formActivo.depGestion | number:'1.2-2'" readonly style="width: 90px; text-align: right; background: #eee;" />
+              <input [value]="formActivo.depGestion | number:'1.2-2'" readonly style="width: 90px; text-align: right; background: #d9e8fb;" />
             </div>
             <div style="margin-left: auto; display: flex; gap: 10px;">
               <div>
                 <label style="font-size: 11px;">DEP. ACUMULADA:</label>
-                <input [value]="formActivo.depAcumulada | number:'1.2-2'" readonly style="width: 95px; text-align: right; background: #eee;" />
+                <input [value]="formActivo.depAcumulada | number:'1.2-2'" readonly style="width: 95px; text-align: right; background: #d9e8fb;" />
               </div>
               <div>
                 <label style="font-size: 11px;">VALOR NETO:</label>
-                <input [value]="formActivo.valorNeto | number:'1.2-2'" readonly style="width: 95px; text-align: right; background: #e8f5e9; font-weight: 700;" />
+                <input [value]="formActivo.valorNeto | number:'1.2-2'" readonly style="width: 95px; text-align: right; background: #d9e8fb; font-weight: 700;" />
               </div>
             </div>
           </div>
@@ -511,41 +624,47 @@
           <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap;">
             <strong>CALCULADOS A:</strong>
             <span>DÍA</span>
-            <input [(ngModel)]="formActivo.calcDia" (ngModelChange)="recalcularActivo()" style="width: 34px; text-align: center;" />
+            <input [value]="formActivo.calcDia" readonly style="width: 34px; text-align: center; background: #d9e8fb;" />
             <span>MES</span>
-            <input [(ngModel)]="formActivo.calcMes" (ngModelChange)="recalcularActivo()" style="width: 34px; text-align: center;" />
-            <input [value]="nombreMesCalculo" readonly style="width: 95px; background: #ddd; text-align: center;" />
+            <input [value]="formActivo.calcMes" readonly style="width: 34px; text-align: center; background: #d9e8fb;" />
+            <input [value]="nombreMesCalculo" readonly style="width: 95px; background: #d9e8fb; text-align: center;" />
             <span>AÑO</span>
-            <input [(ngModel)]="formActivo.calcAnio" (ngModelChange)="recalcularActivo()" style="width: 52px; text-align: center;" />
+            <input [value]="formActivo.calcAnio" readonly style="width: 52px; text-align: center; background: #d9e8fb;" />
             <span>UFV:</span>
-            <input type="number" step="0.00001" [(ngModel)]="formActivo.ufvCalculo" (ngModelChange)="recalcularActivo()" style="width: 85px; text-align: right;" />
-            <button class="vsiaf-btn" (click)="establecerFechaHoyActivo()">Hoy</button>
+            <input [value]="formActivo.ufvCalculo" readonly style="width: 85px; text-align: right; background: #d9e8fb;" />
+            <button type="button" class="vsiaf-btn" (click)="establecerFechaHoyActivo()" [disabled]="!estaEditandoActivo">Hoy</button>
           </div>
         </div>
 
         <!-- Barra Inferior: Navegación + Aprobar -->
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
           <div style="display: flex; gap: 6px;">
-            <button class="vsiaf-btn" (click)="irPrimeroActivo()" [disabled]="estaEditandoActivo || activoIdx <= 0">Primero</button>
-            <button class="vsiaf-btn" (click)="irAnteriorActivo()" [disabled]="estaEditandoActivo || activoIdx <= 0">Anterior</button>
-            <button class="vsiaf-btn" (click)="irSiguienteActivo()" [disabled]="estaEditandoActivo || activoIdx < 0 || activoIdx >= activos.length - 1">Siguiente</button>
-            <button class="vsiaf-btn" (click)="irUltimoActivo()" [disabled]="estaEditandoActivo || activoIdx < 0 || activoIdx >= activos.length - 1">Último</button>
+            <button type="button" class="vsiaf-btn" (click)="irPrimeroActivo()" [disabled]="estaEditandoActivo || activoIdx <= 0">Primero</button>
+            <button type="button" class="vsiaf-btn" (click)="irAnteriorActivo()" [disabled]="estaEditandoActivo || activoIdx <= 0">Anterior</button>
+            <button type="button" class="vsiaf-btn" (click)="irSiguienteActivo()" [disabled]="estaEditandoActivo || activoIdx < 0 || activoIdx >= activos.length - 1">Siguiente</button>
+            <button type="button" class="vsiaf-btn" (click)="irUltimoActivo()" [disabled]="estaEditandoActivo || activoIdx < 0 || activoIdx >= activos.length - 1">Último</button>
           </div>
           <span style="font-size: 11px;">Registro {{ activos.length > 0 ? activoIdx + 1 : 0 }} de {{ activos.length }}</span>
-          <button class="vsiaf-btn" (click)="aprobarActivo()" [disabled]="estaEditandoActivo || activoIdx < 0 || formActivo.estadoRegistro === 'APROBADO'">Aprobar</button>
+          <button
+            type="button"
+            class="vsiaf-btn"
+            (click)="aprobarActivo()"
+            [disabled]="estaEditandoActivo || activoIdx < 0 || formActivo.estadoRegistro !== 'ELABORADO'"
+          >
+            Aprobar
+          </button>
         </div>
       </div>
-
-      <!-- BARRA LATERAL DERECHA DE ACCIONES -->
-      <div style="display: flex; flex-direction: column; gap: 6px; width: 92px;">
-        <button class="vsiaf-btn" (click)="nuevoOGuardarActivo()">{{ estaEditandoActivo ? 'Guardar' : 'Nuevo' }}</button>
-        <button class="vsiaf-btn" (click)="modificarActivo()" [disabled]="estaEditandoActivo || activoIdx < 0">Modificar</button>
-        <button class="vsiaf-btn" (click)="duplicarActivo()" [disabled]="estaEditandoActivo || activoIdx < 0">Duplicar</button>
-        <button class="vsiaf-btn" (click)="transferirActivo()" [disabled]="estaEditandoActivo || activoIdx < 0">Transferir</button>
-        <button class="vsiaf-btn" (click)="abrirBuscarActivo()" [disabled]="estaEditandoActivo">Buscar</button>
-        <button class="vsiaf-btn" (click)="eliminarActivoActual()" [disabled]="estaEditandoActivo || activoIdx < 0">Eliminar</button>
-        <button class="vsiaf-btn" (click)="cancelarActivo()" [disabled]="!estaEditandoActivo">Cancel</button>
-        <button class="vsiaf-btn" (click)="salirModulo()" style="margin-top: auto;">Salir</button>
+<!-- BARRA LATERAL DERECHA DE ACCIONES -->
+<div style="display: flex; flex-direction: column; gap: 6px; width: 92px; flex-shrink: 0;">
+        <button type="button" class="vsiaf-btn" (click)="nuevoOGuardarActivo()">{{ estaEditandoActivo ? 'Guardar' : 'Nuevo' }}</button>
+        <button type="button" class="vsiaf-btn" (click)="modificarActivo()" [disabled]="estaEditandoActivo || activoIdx < 0 || formActivo.estadoRegistro === 'BAJA'">Modificar</button>
+        <button type="button" class="vsiaf-btn" (click)="duplicarActivo()" [disabled]="estaEditandoActivo || activoIdx < 0">Duplicar</button>
+        <button type="button" class="vsiaf-btn" (click)="transferirActivo()" [disabled]="estaEditandoActivo || activoIdx < 0 || formActivo.estadoRegistro === 'BAJA'">Transferir</button>
+        <button type="button" class="vsiaf-btn" (click)="abrirBuscarActivo()" [disabled]="estaEditandoActivo">Buscar</button>
+        <button type="button" class="vsiaf-btn" (click)="eliminarActivoActual()" [disabled]="estaEditandoActivo || activoIdx < 0 || formActivo.estadoRegistro !== 'ELABORADO'">Eliminar</button>
+        <button type="button" class="vsiaf-btn" (click)="cancelarActivo()" [disabled]="!estaEditandoActivo">Cancel</button>
+        <button type="button" class="vsiaf-btn" (click)="salirModulo()" style="margin-top: auto;">Salir</button>
       </div>
     </div>
   </div>
@@ -570,9 +689,10 @@
             <option value="">Estado (Todos)</option>
             <option value="ELABORADO">ELABORADO</option>
             <option value="APROBADO">APROBADO</option>
+            <option value="BAJA">BAJA</option>
           </select>
-          <button class="vsiaf-btn" (click)="ejecutarBuscarActivo()">Buscar</button>
-          <button class="vsiaf-btn" (click)="limpiarBuscarActivo()">Limpiar</button>
+          <button type="button" class="vsiaf-btn" (click)="ejecutarBuscarActivo()">Buscar</button>
+          <button type="button" class="vsiaf-btn" (click)="limpiarBuscarActivo()">Limpiar</button>
         </div>
 
         <table class="vsiaf-table">
@@ -600,14 +720,13 @@
         </table>
 
         <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px;">
-          <button class="vsiaf-btn" (click)="aceptarBuscarActivo()">Aceptar</button>
-          <button class="vsiaf-btn" (click)="mostrarModalBuscarActivo = false">Salir</button>
+          <button type="button" class="vsiaf-btn" (click)="aceptarBuscarActivo()">Aceptar</button>
+          <button type="button" class="vsiaf-btn" (click)="mostrarModalBuscarActivo = false">Salir</button>
         </div>
       </div>
     </div>
   </div>
 </ng-container>
-
 
 
 <ng-container *ngIf="modulo === 'oficinas'">
@@ -823,6 +942,7 @@
 </div>
     </div>
   </div>
+  
 </ng-container>
 <ng-container *ngIf="modulo === 'administradores'">
   <div class="vsiaf-window" style="max-width: 680px;">
@@ -1167,4 +1287,140 @@
     </div>
   </div>
 </ng-container>
+
+<!-- MODAL GLOBAL DE ERRORES / AVISOS / CONFIRMACIÓN -->
+<div
+  *ngIf="dialogo.visible"
+  style="position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 10000;"
+>
+  <div class="vsiaf-window" style="width: 420px; margin: 0; box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
+    <div class="vsiaf-window-title">
+      <span>{{ dialogo.titulo }}</span>
+    </div>
+    <div class="vsiaf-window-body" style="padding: 16px;">
+      <div style="display: flex; align-items: flex-start; gap: 12px; margin-bottom: 18px;">
+        <span style="font-size: 26px; line-height: 1;">
+          {{ dialogo.tipo === 'error' ? '⚠️' : dialogo.tipo === 'confirm' ? '❓' : 'ℹ️' }}
+        </span>
+        <div style="font-size: 13px; color: #1b2a4a; white-space: pre-line;">
+          {{ dialogo.mensaje }}
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <ng-container *ngIf="dialogo.tipo === 'confirm'; else btnSoloAceptar">
+          <button type="button" class="vsiaf-btn" (click)="aceptarDialogo()">Sí</button>
+          <button type="button" class="vsiaf-btn" (click)="cerrarDialogo()">No</button>
+        </ng-container>
+        <ng-template #btnSoloAceptar>
+          <button type="button" class="vsiaf-btn" (click)="cerrarDialogo()">Aceptar</button>
+        </ng-template>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- MODAL DUPLICAR ACTIVO -->
+  <div
+    *ngIf="mostrarModalDuplicar"
+    style="position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 9999;"
+  >
+    <div class="vsiaf-window" style="width: 400px; margin: 0;">
+      <div class="vsiaf-window-title"><span>DUPLICAR ACTIVO FIJO</span></div>
+      <div class="vsiaf-window-body">
+        <div class="vsiaf-field">
+          <label style="min-width: 115px;">Nuevo Código:</label>
+          <input
+            type="text"
+            [(ngModel)]="nuevoCodigoDuplicar"
+            maxlength="15"
+            (keydown.enter)="confirmarDuplicarActivo()"
+            placeholder="Ej: AF-00005"
+            style="flex: 1;"
+          />
+        </div>
+        <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px;">
+          <button type="button" class="vsiaf-btn" (click)="confirmarDuplicarActivo()">Duplicar</button>
+          <button type="button" class="vsiaf-btn" (click)="mostrarModalDuplicar = false">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TRANSFERIR ACTIVO (Estilo vSIAF) -->
+  <div
+    *ngIf="mostrarModalTransferir"
+    style="position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 9999;"
+  >
+    <div class="vsiaf-window" style="width: 540px; max-width: 95vw; margin: 0; box-shadow: 0 8px 24px rgba(0,0,0,0.4);">
+      <div class="vsiaf-window-title"><span>TRANSFERENCIA</span></div>
+      <div style="background: linear-gradient(180deg, #3b73a8 0%, #174470 100%); color: #fff; text-align: center; font-weight: 700; font-size: 16px; padding: 10px 0; letter-spacing: 0.5px;">
+        TRANSFERENCIA
+      </div>
+
+      <div class="vsiaf-window-body" style="padding: 16px 20px;">
+        <div class="vsiaf-field" style="margin-bottom: 8px;">
+          <label style="min-width: 145px; color: #1b3a63; font-weight: 700;">Unidad Actual</label>
+          <input [value]="formTransferir.unidadActualTexto" readonly style="flex: 1; background: #f4f7fb;" />
+        </div>
+
+        <div class="vsiaf-field" style="margin-bottom: 8px;">
+          <label style="min-width: 145px; color: #1b3a63; font-weight: 700;">Oficina Actual</label>
+          <input [value]="formTransferir.oficinaActualTexto" readonly style="flex: 1; background: #f4f7fb;" />
+        </div>
+
+        <div class="vsiaf-field" style="margin-bottom: 8px;">
+          <label style="min-width: 145px; color: #1b3a63; font-weight: 700;">Responsable Actual</label>
+          <input [value]="formTransferir.responsableActualTexto" readonly style="flex: 1; background: #f4f7fb;" />
+        </div>
+
+        <div class="vsiaf-field" style="margin-bottom: 8px;">
+          <label style="min-width: 145px; color: #1b3a63; font-weight: 700;">Nueva Unidad</label>
+          <select [(ngModel)]="formTransferir.nuevaUnidad" style="flex: 1; min-width: 0; width: 0; max-width: 100%;">
+            <option value="">-- Mantener Unidad Actual --</option>
+            <option *ngFor="let u of unidades" [value]="u.codigo">{{ u.codigo }} - {{ u.descripcion }}</option>
+          </select>
+        </div>
+
+        <div class="vsiaf-field" style="margin-bottom: 8px;">
+          <label style="min-width: 145px; color: #1b3a63; font-weight: 700;">Nueva Oficina</label>
+          <select
+            [(ngModel)]="formTransferir.nuevaOficinaCodigo"
+            (ngModelChange)="onCambioOficinaTransferir()"
+            style="flex: 1; min-width: 0; width: 0; max-width: 100%;"
+          >
+            <option [ngValue]="null">-- Seleccione Nueva Oficina --</option>
+            <option *ngFor="let o of oficinas" [ngValue]="o.codigo">{{ o.codigo }} - {{ o.nombre }}</option>
+          </select>
+        </div>
+
+        <div class="vsiaf-field" style="margin-bottom: 8px;">
+          <label style="min-width: 145px; color: #1b3a63; font-weight: 700;">Nuevo Responsable</label>
+          <select
+            [(ngModel)]="formTransferir.nuevoResponsableCodigo"
+            style="flex: 1; min-width: 0; width: 0; max-width: 100%;"
+          >
+            <option [ngValue]="null">-- Seleccione Nuevo Responsable --</option>
+            <option *ngFor="let r of responsablesTransferir" [ngValue]="r.codigo">{{ r.nombre }}</option>
+          </select>
+        </div>
+
+        <div class="vsiaf-field" style="margin-bottom: 14px;">
+          <label style="min-width: 145px; color: #1b3a63; font-weight: 700;">Auxiliar</label>
+          <select
+            [(ngModel)]="formTransferir.nuevoAuxiliarCodigo"
+            [disabled]="!cambiaUnidadTransferir"
+            style="flex: 1; min-width: 0; width: 0; max-width: 100%;"
+          >
+            <option [ngValue]="null">-- Seleccione Auxiliar --</option>
+            <option *ngFor="let a of auxiliaresTransferir" [ngValue]="a.codigo">{{ a.codigo }} - {{ a.nombre }}</option>
+          </select>
+        </div>
+
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+          <button type="button" class="vsiaf-btn" style="min-width: 90px;" (click)="confirmarTransferirActivo()">Aceptar</button>
+          <button type="button" class="vsiaf-btn" style="min-width: 90px;" (click)="mostrarModalTransferir = false">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </div>
 

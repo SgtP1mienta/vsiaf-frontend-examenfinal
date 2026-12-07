@@ -25,11 +25,68 @@ export class ModuloVistaComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
   private readonly STORAGE_KEY = 'vsiaf_modulos_data_v1';
+  private readonly API_ACTIVOS = 'http://localhost:8081/api/activos';
 
   modulo = '';
   mensaje = '';
 
     posVentanaUnidad = { x: 0, y: 0 };
+
+    posVentanaActivos = { x: 0, y: 0 };
+
+  iniciarArrastreActivos(event: MouseEvent): void {
+    event.preventDefault();
+    const startX = event.clientX - this.posVentanaActivos.x;
+    const startY = event.clientY - this.posVentanaActivos.y;
+
+    const onMouseMove = (e: MouseEvent) => {
+      this.posVentanaActivos = {
+        x: e.clientX - startX,
+        y: e.clientY - startY
+      };
+    };
+
+    const onMouseUp = () => {
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    };
+
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+  }
+
+    // --- VENTANA EMERGENTE (MODAL) DE ERRORES, AVISOS Y CONFIRMACIONES ---
+  dialogo = {
+    visible: false,
+    tipo: 'error' as 'error' | 'info' | 'confirm',
+    titulo: 'V.S.I.A.F.',
+    mensaje: '',
+    accionConfirmar: null as (() => void) | null
+  };
+
+  mostrarError(mensaje: string, titulo = 'Error de Validación'): void {
+    this.dialogo = { visible: true, tipo: 'error', titulo, mensaje, accionConfirmar: null };
+  }
+
+  mostrarAviso(mensaje: string, titulo = 'Información'): void {
+    this.dialogo = { visible: true, tipo: 'info', titulo, mensaje, accionConfirmar: null };
+  }
+
+  mostrarConfirmacion(mensaje: string, onConfirm: () => void, titulo = 'Confirmación'): void {
+    this.dialogo = { visible: true, tipo: 'confirm', titulo, mensaje, accionConfirmar: onConfirm };
+  }
+
+  aceptarDialogo(): void {
+    const fn = this.dialogo.accionConfirmar;
+    this.dialogo.visible = false;
+    this.dialogo.accionConfirmar = null;
+    if (fn) fn();
+  }
+
+  cerrarDialogo(): void {
+    this.dialogo.visible = false;
+    this.dialogo.accionConfirmar = null;
+  }
 
   iniciarArrastreVentana(event: MouseEvent): void {
     event.preventDefault();
@@ -67,21 +124,37 @@ export class ModuloVistaComponent implements OnInit {
   // A) Transferencia de Activo Fijo (entre oficinas/responsables o entre unidades)
   transferirActivoSeguro(
     activo: any,
-    destino: { nuevaUnidad?: string; nuevaOficinaCodigo: number; nuevoResponsableCodigo: number; nuevoAuxiliarCodigo?: number }
+    destino: {
+      nuevaUnidad?: string;
+      nuevaOficinaCodigo: number;
+      nuevoResponsableCodigo: number;
+      nuevoAuxiliarCodigo?: number;
+    }
   ): boolean {
-    if (!activo) return false;
+    if (!activo) {
+      this.mostrarError('No hay ningún activo seleccionado para transferir.');
+      return false;
+    }
     if (activo.estadoRegistro === 'BAJA') {
-      alert('No se puede transferir un activo que ya fue dado de BAJA.');
+      this.mostrarError('No se puede transferir un activo que ya fue dado de BAJA.');
       return false;
     }
     if (!destino.nuevaOficinaCodigo || !destino.nuevoResponsableCodigo) {
-      alert('Debe seleccionar la Nueva Oficina y el Nuevo Responsable.');
+      this.mostrarError('Debe seleccionar la Nueva Oficina y el Nuevo Responsable.');
       return false;
     }
 
-    const cambiaUnidad = destino.nuevaUnidad && destino.nuevaUnidad !== activo.unidadCodigo;
+    const cambiaUnidad = Boolean(destino.nuevaUnidad && destino.nuevaUnidad !== activo.unidadCodigo);
     if (cambiaUnidad && !destino.nuevoAuxiliarCodigo) {
-      alert('Al transferir entre Unidades Administrativas, debe seleccionar el Auxiliar Contable.');
+      this.mostrarError('Al transferir entre Unidades Administrativas, debe seleccionar el Auxiliar Contable.');
+      return false;
+    }
+
+    // Evita transferir al mismo destino sin cambios
+    const mismaOficina = Number(destino.nuevaOficinaCodigo) === Number(activo.oficinaCodigo);
+    const mismoResp = Number(destino.nuevoResponsableCodigo) === Number(activo.responsableCodigo);
+    if (!cambiaUnidad && mismaOficina && mismoResp) {
+      this.mostrarError('El activo ya se encuentra asignado a esa misma Oficina y Responsable.');
       return false;
     }
 
@@ -94,46 +167,57 @@ export class ModuloVistaComponent implements OnInit {
       oficinaAnterior: activo.oficinaCodigo,
       responsableAnterior: activo.responsableCodigo,
       unidadNueva: destino.nuevaUnidad || activo.unidadCodigo || '',
-      oficinaNueva: destino.nuevaOficinaCodigo,
-      responsableNuevo: destino.nuevoResponsableCodigo
+      oficinaNueva: Number(destino.nuevaOficinaCodigo),
+      responsableNuevo: Number(destino.nuevoResponsableCodigo)
     });
 
     if (cambiaUnidad) {
       activo.unidadCodigo = destino.nuevaUnidad;
-      activo.auxiliarCodigo = destino.nuevoAuxiliarCodigo;
+      activo.auxiliarCodigo = Number(destino.nuevoAuxiliarCodigo);
     }
     activo.oficinaCodigo = Number(destino.nuevaOficinaCodigo);
     activo.responsableCodigo = Number(destino.nuevoResponsableCodigo);
 
     this.guardarDatos();
     this.mensaje = `Activo "${activo.codigo}" transferido correctamente.`;
+    this.mostrarAviso(this.mensaje, 'Transferencia Exitosa');
     return true;
   }
 
   // B) Revalúo Técnico (Manual págs. 27-28)
   revaluarActivoSeguro(
     activo: any,
-    datos: { fechaRevaluo: string; nuevoCosto: number; nuevaVidaUtil: number; disposicionRespaldo: string; motivo: string; ufvActual: number }
+    datos: {
+      fechaRevaluo: string;
+      nuevoCosto: number;
+      nuevaVidaUtil: number;
+      disposicionRespaldo: string;
+      motivo: string;
+      ufvActual: number;
+    }
   ): boolean {
-    if (!activo) return false;
+    if (!activo) {
+      this.mostrarError('No hay ningún activo seleccionado para revaluar.');
+      return false;
+    }
     if (activo.estadoRegistro !== 'APROBADO') {
-      alert('Solo se puede aplicar Revalúo Técnico a activos en estado APROBADO.');
+      this.mostrarError('Solo se puede aplicar Revalúo Técnico a activos en estado APROBADO.');
       return false;
     }
     if (!datos.fechaRevaluo) {
-      alert('La fecha de revalúo técnico es obligatoria.');
+      this.mostrarError('La fecha de revalúo técnico es obligatoria.');
       return false;
     }
     if (!datos.nuevoCosto || Number(datos.nuevoCosto) <= 0) {
-      alert('El NUEVO COSTO debe ser mayor a 0.');
+      this.mostrarError('El NUEVO COSTO debe ser mayor a 0.');
       return false;
     }
     if (!datos.nuevaVidaUtil || Number(datos.nuevaVidaUtil) <= 0) {
-      alert('Los NUEVOS AÑOS DE VIDA ÚTIL deben ser mayores a 0.');
+      this.mostrarError('Los NUEVOS AÑOS DE VIDA ÚTIL deben ser mayores a 0.');
       return false;
     }
     if (!String(datos.disposicionRespaldo || '').trim()) {
-      alert('La DISPOSICIÓN DE RESPALDO legal es obligatoria para el revalúo técnico.');
+      this.mostrarError('La DISPOSICIÓN DE RESPALDO legal es obligatoria para el revalúo técnico.');
       return false;
     }
 
@@ -161,60 +245,78 @@ export class ModuloVistaComponent implements OnInit {
 
     this.guardarDatos();
     this.mensaje = `Revalúo técnico aplicado al activo "${activo.codigo}".`;
+    this.mostrarAviso(this.mensaje, 'Revalúo Registrado');
     return true;
   }
 
   // C) Dar de Baja (D.S. 0181 y Error de Transcripción - Manual págs. 28-29)
   darDeBajaActivoSeguro(
     activo: any,
-    datos: { fechaBaja: string; disposicionRespaldo: string; motivo: string; observaciones: string; ufvBaja: number }
-  ): boolean {
-    if (!activo) return false;
+    datos: {
+      fechaBaja: string;
+      disposicionRespaldo: string;
+      motivo: string;
+      observaciones: string;
+      ufvBaja: number;
+    },
+    onExito?: () => void
+  ): void {
+    if (!activo) {
+      this.mostrarError('No hay ningún activo seleccionado para dar de baja.');
+      return;
+    }
     if (activo.estadoRegistro === 'BAJA') {
-      alert('Este activo ya se encuentra dado de BAJA.');
-      return false;
+      this.mostrarError('Este activo ya se encuentra dado de BAJA.');
+      return;
     }
     if (activo.estadoRegistro !== 'APROBADO') {
-      alert('Los activos en estado ELABORADO deben depurarse con el botón Eliminar, no con Dar de Baja.');
-      return false;
+      this.mostrarError('Los activos en estado ELABORADO deben depurarse con el botón Eliminar, no con Dar de Baja.');
+      return;
     }
     if (!datos.fechaBaja) {
-      alert('La fecha de baja es obligatoria.');
-      return false;
+      this.mostrarError('La fecha de baja es obligatoria.');
+      return;
     }
     if (!datos.motivo) {
-      alert('Debe seleccionar un MOTIVO DE LA BAJA.');
-      return false;
+      this.mostrarError('Debe seleccionar un MOTIVO DE LA BAJA.');
+      return;
     }
 
-    if (datos.motivo === 'ERROR DE TRANSCRIPCION') {
-      alert('Este tipo de baja se debe utilizar para depuración de registros erróneos.');
-    } else if (!String(datos.disposicionRespaldo || '').trim()) {
-      alert('La DISPOSICIÓN DE RESPALDO es obligatoria para dar de baja un bien (D.S. 0181).');
-      return false;
+    const esErrorTranscripcion = datos.motivo === 'ERROR DE TRANSCRIPCION';
+    if (!esErrorTranscripcion && !String(datos.disposicionRespaldo || '').trim()) {
+      this.mostrarError('La DISPOSICIÓN DE RESPALDO es obligatoria para dar de baja un bien (D.S. 0181).');
+      return;
     }
 
-    if (!confirm(`¿Confirma DAR DE BAJA el activo "${activo.codigo}" por motivo: ${datos.motivo}?`)) {
-      return false;
-    }
+    const notaExtra = esErrorTranscripcion
+      ? '\n\nNota: Este tipo de baja se utiliza únicamente para depuración de registros erróneos.'
+      : '';
 
-    // Guardar historial para "Ver Bajas", Rep. 9 y Rep. 14
-    this.historialBajas.unshift({
-      codigoActivo: activo.codigo,
-      descripcion: activo.descripcion,
-      fechaBaja: datos.fechaBaja,
-      disposicionRespaldo: String(datos.disposicionRespaldo || '').trim(),
-      motivo: datos.motivo,
-      observaciones: String(datos.observaciones || '').trim(),
-      ufvBaja: Number(datos.ufvBaja) || 0,
-      valorNetoBaja: activo.valorNeto || 0
-    });
+    this.mostrarConfirmacion(
+      `¿Confirma DAR DE BAJA el activo "${activo.codigo}" por motivo: ${datos.motivo}?${notaExtra}`,
+      () => {
+        // Guardar historial para "Ver Bajas", Rep. 9 y Rep. 14
+        this.historialBajas.unshift({
+          codigoActivo: activo.codigo,
+          descripcion: activo.descripcion,
+          fechaBaja: datos.fechaBaja,
+          disposicionRespaldo: String(datos.disposicionRespaldo || '').trim(),
+          motivo: datos.motivo,
+          observaciones: String(datos.observaciones || '').trim(),
+          ufvBaja: Number(datos.ufvBaja) || 0,
+          valorNetoBaja: activo.valorNeto || 0
+        });
 
-    activo.estadoRegistro = 'BAJA';
-    this.guardarDatos();
-    this.mensaje = `Activo "${activo.codigo}" dado de BAJA (${datos.motivo}).`;
-    return true;
+        activo.estadoRegistro = 'BAJA';
+        this.guardarDatos();
+        this.mensaje = `Activo "${activo.codigo}" dado de BAJA (${datos.motivo}).`;
+        if (onExito) onExito();
+        this.mostrarAviso(this.mensaje, 'Baja Registrada');
+      },
+      'Confirmar Baja de Activo'
+    );
   }
+
 
   // --- 5. ADMINISTRADORES: CIERRE DE GESTIÓN Y SEGURIDAD ---
   gestionCerradaModoLectura = false;
@@ -349,34 +451,55 @@ export class ModuloVistaComponent implements OnInit {
     return true;
   }
 
-  // --- CRUD ACTIVOS FIJOS (Manual vSIAF 2.0, págs. 24-30) ---
+ // --- CRUD ACTIVOS FIJOS (Manual vSIAF 2.0, págs. 24-30) ---
   guardarActivoSeguro(activoForm: any, esNuevo: boolean): boolean {
     const error = this.validarActivoFijo(activoForm, esNuevo);
     if (error) {
-      alert(error);
+      this.mostrarError(error, 'Validación de Activo Fijo');
       return false;
     }
 
     const codLimpio = String(activoForm.codigo).trim().toUpperCase();
 
     if (esNuevo) {
-      this.activos.push({
+      const costo = Number(activoForm.costoInicial) || 0;
+      const nuevoActivo = {
         ...activoForm,
         codigo: codLimpio,
+        costoInicial: costo,
+        valorActual: costo,
+        valorNeto: costo,
+        dias: 0,
+        depGestion: 0,
+        depAcumulada: 0,
+        tieneRevaluos: false,
         estadoRegistro: 'ELABORADO' // Todo alta nueva nace en ELABORADO
-      });
+      };
+      this.activos.push(nuevoActivo);
+      this.http.post(this.API_ACTIVOS, nuevoActivo).subscribe();
       this.mensaje = `Activo fijo "${codLimpio}" registrado en estado ELABORADO.`;
     } else {
-      const existente = this.activos.find((a: any) => String(a.codigo).toUpperCase() === codLimpio);
-      if (!existente) return false;
+      const existente = this.activos.find(
+        (a: any) => String(a.codigo).trim().toUpperCase() === codLimpio
+      );
+      if (!existente) {
+        this.mostrarError(`No se encontró el activo con código "${codLimpio}".`);
+        return false;
+      }
+
+      if (existente.estadoRegistro === 'BAJA') {
+        this.mostrarError('No se puede modificar un activo que fue dado de BAJA.');
+        return false;
+      }
 
       if (existente.estadoRegistro === 'APROBADO') {
         // Regla Manual pág. 26: en APROBADO solo se permite modificar información literal
-        existente.descripcion = activoForm.descripcion;
+        existente.descripcion = String(activoForm.descripcion || '').trim();
         existente.estadoActivo = activoForm.estadoActivo;
-        existente.observaciones = activoForm.observaciones;
+        existente.observaciones = String(activoForm.observaciones || '').trim();
+        existente.codigoAdi = activoForm.codigoAdi;
+        existente.idBien = activoForm.idBien;
         existente.rube = activoForm.rube;
-        existente.orgFinanciador = activoForm.orgFinanciador;
         existente.nroConvenio = activoForm.nroConvenio;
         this.mensaje = `Datos literales del activo APROBADO "${codLimpio}" actualizados.`;
       } else {
@@ -384,60 +507,107 @@ export class ModuloVistaComponent implements OnInit {
         Object.assign(existente, { ...activoForm, codigo: existente.codigo });
         this.mensaje = `Activo "${codLimpio}" modificado correctamente.`;
       }
+
+      this.http.put(`${this.API_ACTIVOS}/${encodeURIComponent(codLimpio)}`, existente).subscribe();
     }
 
     this.guardarDatos();
+    this.mostrarAviso(this.mensaje, 'Activo Fijo Guardado');
     return true;
   }
 
-  aprobarActivoSeguro(activo: any): void {
-    if (!activo || activo.estadoRegistro === 'APROBADO') return;
+  aprobarActivoSeguro(activo: any, onExito?: () => void): void {
+    if (!activo) {
+      this.mostrarError('No hay ningún activo seleccionado para aprobar.');
+      return;
+    }
+    if (activo.estadoRegistro === 'APROBADO') {
+      this.mostrarAviso(`El activo "${activo.codigo}" ya se encuentra APROBADO.`);
+      return;
+    }
+    if (activo.estadoRegistro === 'BAJA') {
+      this.mostrarError('No se puede aprobar un activo que fue dado de BAJA.');
+      return;
+    }
 
     const error = this.validarActivoFijo(activo, false);
     if (error) {
-      alert(`No se puede aprobar el activo:\n${error}`);
+      this.mostrarError(`No se puede aprobar el activo:\n${error}`, 'Error al Aprobar');
       return;
     }
 
-    if (!confirm(`¿Confirma APROBAR definitivamente el activo "${activo.codigo}"? Una vez aprobado no podrá eliminarse.`)) {
-      return;
-    }
-
-    activo.estadoRegistro = 'APROBADO';
-    this.guardarDatos();
-    this.mensaje = `Activo "${activo.codigo}" APROBADO oficialmente.`;
+    this.mostrarConfirmacion(
+      `¿Confirma APROBAR definitivamente el activo "${activo.codigo}"?\n\nUna vez aprobado no podrá eliminarse y sus datos contables quedarán bloqueados.`,
+      () => {
+        activo.estadoRegistro = 'APROBADO';
+        this.http.put(`${this.API_ACTIVOS}/${encodeURIComponent(activo.codigo)}/aprobar`, {}).subscribe();
+        this.guardarDatos();
+        this.mensaje = `Activo "${activo.codigo}" APROBADO oficialmente.`;
+        if (onExito) onExito();
+        this.mostrarAviso(this.mensaje, 'Activo Aprobado');
+      },
+      'Confirmar Aprobación'
+    );
   }
 
   duplicarActivoSeguro(activoOrigen: any, nuevoCodigo: string): boolean {
-    if (!activoOrigen) return false;
-    const cod = String(nuevoCodigo || '').trim().toUpperCase();
-    if (!cod) {
-      alert('Debe ingresar un Nuevo Código para duplicar el activo.');
-      return false;
-    }
-    if (this.activos.some((a: any) => String(a.codigo).trim().toUpperCase() === cod)) {
-      alert(`Error de duplicidad (409): El código "${cod}" ya existe.`);
+    if (!activoOrigen) {
+      this.mostrarError('No hay ningún activo seleccionado para duplicar.');
       return false;
     }
 
-    this.activos.push({
-      ...JSON.parse(JSON.stringify(activoOrigen)),
+    const cod = String(nuevoCodigo || '').trim().toUpperCase();
+    if (!cod) {
+      this.mostrarError('Debe ingresar un Nuevo Código para duplicar el activo.');
+      return false;
+    }
+
+    if (this.activos.some((a: any) => String(a.codigo).trim().toUpperCase() === cod)) {
+      this.mostrarError(`Error de duplicidad (409): El código "${cod}" ya existe.`);
+      return false;
+    }
+
+    const copia = JSON.parse(JSON.stringify(activoOrigen));
+    const costo = Number(copia.costoInicial) || 0;
+    const duplicado = {
+      ...copia,
       codigo: cod,
+      valorActual: costo,
+      valorNeto: costo,
+      dias: 0,
+      depGestion: 0,
+      depAcumulada: 0,
+      tieneRevaluos: false,
       estadoRegistro: 'ELABORADO'
-    });
+    };
+
+    this.activos.push(duplicado);
+    this.http.post(this.API_ACTIVOS, duplicado).subscribe();
     this.guardarDatos();
     this.mensaje = `Activo duplicado con código "${cod}" en estado ELABORADO.`;
+    this.mostrarAviso(this.mensaje, 'Duplicado Exitoso');
     return true;
   }
 
-  eliminarActivoSeguro(activo: any): void {
-    if (!activo) return;
+  eliminarActivoSeguro(activo: any, onExito?: () => void): void {
+    if (!activo) {
+      this.mostrarError('No hay ningún activo seleccionado para eliminar.');
+      return;
+    }
     if (!this.puedeEliminarActivo(activo)) return;
 
-    if (!confirm(`¿Está seguro de eliminar el activo "${activo.codigo}" (en estado ELABORADO)?`)) return;
-    this.activos = this.activos.filter((a: any) => a.codigo !== activo.codigo);
-    this.guardarDatos();
-    this.mensaje = `Activo "${activo.codigo}" eliminado correctamente.`;
+    this.mostrarConfirmacion(
+      `¿Está seguro de eliminar el activo "${activo.codigo}" (en estado ELABORADO)?`,
+      () => {
+        this.activos = this.activos.filter((a: any) => a.codigo !== activo.codigo);
+        this.http.delete(`${this.API_ACTIVOS}/${encodeURIComponent(activo.codigo)}`).subscribe();
+        this.guardarDatos();
+        this.mensaje = `Activo "${activo.codigo}" eliminado correctamente.`;
+        if (onExito) onExito();
+        this.mostrarAviso(this.mensaje, 'Activo Eliminado');
+      },
+      'Confirmar Eliminación'
+    );
   }
 
   // Catálogos para los selects del HTML (si aún no los expusiste en la clase)
@@ -560,11 +730,76 @@ export class ModuloVistaComponent implements OnInit {
 
   estadosBien = ['Bueno', 'Regular', 'Malo'];
   orgFinanciadores = [
-    { codigo: '111', nombre: '111 - Tesoro General de la Nación (TGN)' },
-    { codigo: '210', nombre: '210 - Recursos Específicos' },
-    { codigo: '220', nombre: '220 - Regalías' },
-    { codigo: '230', nombre: '230 - Otros Recursos Específicos' },
-    { codigo: '311', nombre: '311 - Transferencias TGN' }
+    { codigo: '000', nombre: 'NC' },
+    { codigo: '111', nombre: 'Tesoro General de la Nación' },
+    { codigo: '112', nombre: 'Tesoro General de la Nación - Papeles' },
+    { codigo: '113', nombre: 'Tesoro General de la Nación - Coparticipación Tributaria' },
+    { codigo: '114', nombre: 'Recursos de Contravalor' },
+    { codigo: '115', nombre: 'Donaciones - HIPC II' },
+    { codigo: '116', nombre: 'T.G.N. - Fondo de Compensación Departamental' },
+    { codigo: '117', nombre: 'T.G.N.-Impuesto Especial a los Hidrocarburos y sus Derivados' },
+    { codigo: '119', nombre: 'T.G.N. - Impuesto Directo a los Hidrocarburos' },
+    { codigo: '120', nombre: 'T.G.N. - Impuesto a la Participación en Juegos' },
+    { codigo: '129', nombre: 'Otros Organismos Financiadores del Gobierno' },
+    { codigo: '210', nombre: 'Rec.Específ. de Municipalidades e Indígena Originario Campes' },
+    { codigo: '220', nombre: 'Regalías' },
+    { codigo: '230', nombre: 'Otros Recursos Específicos' },
+    { codigo: '311', nombre: 'Asociación Latinoamericana de Integración' },
+    { codigo: '312', nombre: 'Centro Interamericano de Agricultura Tropical' },
+    { codigo: '313', nombre: 'Comisión Económica para América Latina' },
+    { codigo: '314', nombre: 'Corporación Andina de Fomento' },
+    { codigo: '315', nombre: 'Fondo Andino de Reserva' },
+    { codigo: '316', nombre: 'Instituto Interamericano de Cooperación Agrícola' },
+    { codigo: '317', nombre: 'Comunidad Andina de Naciones' },
+    { codigo: '318', nombre: 'Organización de los Estados Americanos' },
+    { codigo: '319', nombre: 'Organización Latinoamericana de Energía' },
+    { codigo: '321', nombre: 'Organización Panamericana de Salud' },
+    { codigo: '322', nombre: 'Sistema Económico Latinoamericano' },
+    { codigo: '323', nombre: 'Fondo de Des.de Pueblos Indígenas de América Lat.y El Caribe' },
+    { codigo: '341', nombre: 'Centro NN.UU. para los Asentamientos Humanos' },
+    { codigo: '342', nombre: 'Conferencia de las NN.UU. sobre Comercio y Desarrollo' },
+    { codigo: '348', nombre: 'Organización de Aviación Civil Internacional' },
+    { codigo: '349', nombre: 'Organización de las NN.UU. para el Desarrollo Industrial' },
+    { codigo: '351', nombre: 'Org. de las NN.UU. para la Agricultura y la Alimentación' },
+    { codigo: '352', nombre: 'Org. de las NN.UU. para la Educación, Ciencia y la Cultura' },
+    { codigo: '353', nombre: 'Organización Internacional de Energía Atómica' },
+    { codigo: '354', nombre: 'Organización Internacional del Trabajo' },
+    { codigo: '355', nombre: 'Organización Mundial de la Salud' },
+    { codigo: '356', nombre: 'Organización Mundial de Meteorología' },
+    { codigo: '357', nombre: 'Programa de las NN.UU. para el Desarrollo' },
+    { codigo: '358', nombre: 'Programa de NN.UU. para el Medio Ambiente' },
+    { codigo: '359', nombre: 'Unión Internacional de Telecomunicaciones' },
+    { codigo: '361', nombre: 'Unión Postal Universal' },
+    { codigo: '362', nombre: 'Universidad de las Naciones Unidas' },
+    { codigo: '371', nombre: 'Unión Europea' },
+    { codigo: '372', nombre: 'Consejo de Asistencia Mutua Económica' },
+    { codigo: '373', nombre: 'Organization of the Petroleum Exporting Countries' },
+    { codigo: '374', nombre: 'Programa Mundial de Alimentos' },
+    { codigo: '375', nombre: 'Organización Internacional para las Migraciones' },
+    { codigo: '376', nombre: 'Fondo de NNUU para el Desarrollo y la Capitalización' },
+    { codigo: '377', nombre: 'Prog. de las NNUU para la Fiscalización Internal. de Drogas' },
+    { codigo: '378', nombre: 'Fondo de las NNUU para el Desarrollo de la Mujer' },
+    { codigo: '379', nombre: 'Fondo Rotativo de las NNUU para la Exploración de Rec. Nat.' },
+    { codigo: '381', nombre: 'Fondo de Ayuda al Desarrollo (España)' },
+    { codigo: '382', nombre: 'Fondo de Ayuda al Equipamiento (España)' },
+    { codigo: '383', nombre: 'Fondo de Integración y Desarrollo Bolivia-Argentina' },
+    { codigo: '384', nombre: 'Fondo Nórdico para el Desarrollo' },
+    { codigo: '386', nombre: 'Organización Internacional de Maderas Tropicales' },
+    { codigo: '411', nombre: 'Banco Interamericano de Desarrollo' },
+    { codigo: '417', nombre: 'Banco de Importaciones - Exportaciones Japón' },
+    { codigo: '418', nombre: 'Banco de Importaciones - Exportaciones Corea' },
+    { codigo: '419', nombre: 'Banco de Importaciones - Exportaciones (EE. UU.)' },
+    { codigo: '420', nombre: 'Corporación Financiera Internacional (BM)' },
+    { codigo: '421', nombre: 'Organismo Multilateral de Garantía de Inversiones (BM)' },
+    { codigo: '511', nombre: 'Agencia Canadiense para el Desarrollo Internacional' },
+    { codigo: '512', nombre: 'Agencia de Cooperación Internacional del Japón' },
+    { codigo: '513', nombre: 'Agencia de los EE.UU. para el Desarrollo' },
+    { codigo: '514', nombre: 'Asistencia Internacional Danesa para el Desarrollo' },
+    { codigo: '515', nombre: 'Agencia Suiza para el Desarrollo y la Cooperación' },
+    { codigo: '516', nombre: 'Instituto Alemán de Crédito para la Reconstrucción' },
+    { codigo: '517', nombre: 'Agencia de Cooperación Técnica de la República Alemana' },
+    { codigo: '518', nombre: 'Banco de Cooperación Internacional del Japón' },
+    { codigo: '519', nombre: 'Dir.Gen. de Cooperación Internacional /Coop. Técnica Belga' }
   ];
 
   formActivo: any = this.crearActivoVacio();
@@ -582,6 +817,30 @@ export class ModuloVistaComponent implements OnInit {
   };
   resultadosBusqActivo: { activo: any; idx: number }[] = [];
   busqSeleccionadoIdx = -1;
+
+  // Modal de Duplicar
+  mostrarModalDuplicar = false;
+  nuevoCodigoDuplicar = '';
+
+  // Modal de Transferencia (Estilo vSIAF)
+  mostrarModalTransferir = false;
+  formTransferir = {
+    unidadActualTexto: '',
+    oficinaActualTexto: '',
+    responsableActualTexto: '',
+    nuevaUnidad: '',
+    nuevaOficinaCodigo: null as number | null,
+    nuevoResponsableCodigo: null as number | null,
+    nuevoAuxiliarCodigo: null as number | null
+  };
+  responsablesTransferir: any[] = [];
+  auxiliaresTransferir: any[] = [];
+
+  get cambiaUnidadTransferir(): boolean {
+    const actual = this.activos[this.activoIdx];
+    const unidadActual = actual?.unidadCodigo || '';
+    return Boolean(this.formTransferir.nuevaUnidad && this.formTransferir.nuevaUnidad !== unidadActual);
+  }
 
   crearActivoVacio() {
     const hoy = new Date();
@@ -602,7 +861,7 @@ export class ModuloVistaComponent implements OnInit {
       observaciones: '',
       depreciar: true,
       actualizar: true,
-      estadoRegistro: 'ELABORADO' as 'ELABORADO' | 'APROBADO',
+      estadoRegistro: 'ELABORADO' as 'ELABORADO' | 'APROBADO' | 'BAJA',
       idBien: '',
       orgFinanciador: '111',
       nroConvenio: '',
@@ -642,52 +901,57 @@ export class ModuloVistaComponent implements OnInit {
     const m = Number(this.formActivo.calcMes) - 1;
     return meses[m] || '';
   }
+
   guardarAuxiliar(grupo: any, nombreAux: string, codigoEditar?: number): boolean {
-  if (!grupo) {
-    alert('Debe seleccionar un Grupo Contable.');
-    return false;
+    if (!grupo) {
+      this.mostrarError('Debe seleccionar un Grupo Contable.');
+      return false;
+    }
+    const nombreLimpio = String(nombreAux || '').trim().toUpperCase();
+    if (!nombreLimpio) {
+      this.mostrarError('El nombre del auxiliar es obligatorio.');
+      return false;
+    }
+
+    const duplicado = (grupo.auxiliares || []).some(
+      (a: any) => a.nombre.trim().toUpperCase() === nombreLimpio && a.codigo !== codigoEditar
+    );
+    if (duplicado) {
+      this.mostrarError(`Error de duplicidad: El auxiliar "${nombreLimpio}" ya existe en el grupo ${grupo.nombre}.`);
+      return false;
+    }
+
+    if (codigoEditar) {
+      const aux = grupo.auxiliares.find((a: any) => a.codigo === codigoEditar);
+      if (aux) aux.nombre = nombreLimpio;
+      this.mensaje = `Auxiliar "${nombreLimpio}" actualizado correctamente.`;
+    } else {
+      const nuevoCodigo = grupo.auxiliares.length > 0
+        ? Math.max(...grupo.auxiliares.map((a: any) => Number(a.codigo) || 0)) + 1
+        : 1;
+      grupo.auxiliares.push({ codigo: nuevoCodigo, nombre: nombreLimpio });
+      this.mensaje = `Auxiliar "${nombreLimpio}" creado con código ${nuevoCodigo}.`;
+    }
+
+    this.guardarDatos();
+    return true;
   }
-  const nombreLimpio = String(nombreAux || '').trim().toUpperCase();
-  if (!nombreLimpio) {
-    alert('El nombre del auxiliar es obligatorio.');
-    return false;
+
+  eliminarAuxiliarSeguro(grupo: any, codigoAuxiliar: number): void {
+    if (!grupo || !codigoAuxiliar) return;
+    if (!this.puedeEliminarAuxiliar(grupo.codigo, codigoAuxiliar)) return;
+
+    this.mostrarConfirmacion(
+      '¿Está seguro de eliminar este auxiliar?',
+      () => {
+        grupo.auxiliares = grupo.auxiliares.filter((a: any) => Number(a.codigo) !== Number(codigoAuxiliar));
+        this.guardarDatos();
+        this.mensaje = 'Auxiliar eliminado correctamente.';
+        this.mostrarAviso(this.mensaje, 'Auxiliar Eliminado');
+      },
+      'Confirmar Eliminación'
+    );
   }
-
-  // Anti-duplicidad dentro del mismo grupo (evita 409)
-  const duplicado = (grupo.auxiliares || []).some(
-    (a: any) => a.nombre.trim().toUpperCase() === nombreLimpio && a.codigo !== codigoEditar
-  );
-  if (duplicado) {
-    alert(`Error de duplicidad: El auxiliar "${nombreLimpio}" ya existe en el grupo ${grupo.nombre}.`);
-    return false;
-  }
-
-  if (codigoEditar) {
-    const aux = grupo.auxiliares.find((a: any) => a.codigo === codigoEditar);
-    if (aux) aux.nombre = nombreLimpio;
-    this.mensaje = `Auxiliar "${nombreLimpio}" actualizado correctamente.`;
-  } else {
-    const nuevoCodigo = grupo.auxiliares.length > 0
-      ? Math.max(...grupo.auxiliares.map((a: any) => Number(a.codigo) || 0)) + 1
-      : 1;
-    grupo.auxiliares.push({ codigo: nuevoCodigo, nombre: nombreLimpio });
-    this.mensaje = `Auxiliar "${nombreLimpio}" creado con código ${nuevoCodigo}.`;
-  }
-
-  this.guardarDatos();
-  return true;
-}
-
-eliminarAuxiliarSeguro(grupo: any, codigoAuxiliar: number): void {
-  if (!grupo || !codigoAuxiliar) return;
-  // Regla Manual vSIAF 2.0 (pág. 23): prohibido eliminar si tiene activos relacionados
-  if (!this.puedeEliminarAuxiliar(grupo.codigo, codigoAuxiliar)) return;
-
-  if (!confirm('¿Está seguro de eliminar este auxiliar?')) return;
-  grupo.auxiliares = grupo.auxiliares.filter((a: any) => Number(a.codigo) !== Number(codigoAuxiliar));
-  this.guardarDatos();
-  this.mensaje = 'Auxiliar eliminado correctamente.';
-}
 
   cargarActivoEnFormulario(idx: number): void {
     if (idx < 0 || idx >= this.activos.length) {
@@ -775,54 +1039,113 @@ eliminarAuxiliarSeguro(grupo: any, codigoAuxiliar: number): void {
       return;
     }
 
-    if (!this.formActivo.codigo.trim() || !this.formActivo.descripcion.trim()) {
-      alert('Código y Descripción son obligatorios.');
-      return;
-    }
-
     this.recalcularActivo();
-    const copia = { ...this.formActivo };
-
-    if (this.modoActivo === 'NUEVO') {
-      this.activos.push(copia);
-      this.activoIdx = this.activos.length - 1;
-      this.mensaje = `Activo ${copia.codigo} registrado en estado ELABORADO.`;
-    } else if (this.activoIdx >= 0) {
-      this.activos[this.activoIdx] = copia;
-      this.mensaje = this.modoActivo === 'TRANSFERIR'
-        ? `Activo ${copia.codigo} transferido correctamente.`
-        : `Activo ${copia.codigo} modificado correctamente.`;
-    }
+    const esNuevo = this.modoActivo === 'NUEVO';
+    const ok = this.guardarActivoSeguro(this.formActivo, esNuevo);
+    if (!ok) return;
 
     this.modoActivo = 'LECTURA';
-    this.guardarDatos();
+    if (esNuevo) {
+      this.cargarActivoEnFormulario(this.activos.length - 1);
+    } else {
+      this.cargarActivoEnFormulario(this.activoIdx);
+    }
   }
 
   modificarActivo(): void {
-    if (this.activoIdx < 0) return;
-    if (this.formActivo.estadoRegistro === 'APROBADO') {
-      alert('Un activo APROBADO no puede modificarse directamente. Use Transferir si cambia de oficina/responsable.');
+    if (this.activoIdx < 0 || !this.activos[this.activoIdx]) {
+      this.mostrarError('No hay ningún activo seleccionado para modificar.');
+      return;
+    }
+    if (this.formActivo.estadoRegistro === 'BAJA') {
+      this.mostrarError('No se puede modificar un activo que fue dado de BAJA.');
       return;
     }
     this.modoActivo = 'MODIFICAR';
+    this.mensaje =
+      this.formActivo.estadoRegistro === 'APROBADO'
+        ? 'Modo Modificar (APROBADO): solo puede editar datos literales.'
+        : 'Modificando activo en estado ELABORADO. Pulse Guardar o Cancel.';
   }
 
   duplicarActivo(): void {
-    if (this.activoIdx < 0) return;
+    if (this.activoIdx < 0 || !this.activos[this.activoIdx]) {
+      this.mostrarError('Seleccione un activo para duplicar.');
+      return;
+    }
     const sigNum = this.activos.length + 1;
-    this.formActivo = {
-      ...this.activos[this.activoIdx],
-      codigo: `AF-${String(sigNum).padStart(5, '0')}`,
-      estadoRegistro: 'ELABORADO'
-    };
-    this.modoActivo = 'NUEVO';
-    this.mensaje = 'Registro duplicado. Verifique el código y pulse Guardar.';
+    this.nuevoCodigoDuplicar = `AF-${String(sigNum).padStart(5, '0')}`;
+    this.mostrarModalDuplicar = true;
+  }
+
+  confirmarDuplicarActivo(): void {
+    const origen = this.activos[this.activoIdx];
+    const ok = this.duplicarActivoSeguro(origen, this.nuevoCodigoDuplicar);
+    if (ok) {
+      this.mostrarModalDuplicar = false;
+      this.cargarActivoEnFormulario(this.activos.length - 1);
+    }
   }
 
   transferirActivo(): void {
-    if (this.activoIdx < 0) return;
-    this.modoActivo = 'TRANSFERIR';
-    this.mensaje = 'Seleccione la nueva Oficina y Responsable y pulse Guardar.';
+    if (this.activoIdx < 0 || !this.activos[this.activoIdx]) {
+      this.mostrarError('Seleccione un activo para transferir.');
+      return;
+    }
+    const actual = this.activos[this.activoIdx];
+    if (actual.estadoRegistro === 'BAJA') {
+      this.mostrarError('No se puede transferir un activo dado de BAJA.');
+      return;
+    }
+
+    const ofi = (this.oficinas || []).find((o: any) => Number(o.codigo) === Number(actual.oficinaCodigo));
+    const listaResp: any[] = (ofi as any)?.responsables || (this as any).responsables || [];
+    const resp = listaResp.find((r: any) => Number(r.codigo) === Number(actual.responsableCodigo));
+    const uni = ((this as any).unidades || []).find((u: any) => u.codigo === actual.unidadCodigo);
+
+    this.formTransferir = {
+      unidadActualTexto: uni ? `${uni.codigo} - ${uni.descripcion}` : (actual.unidadCodigo || 'UNIDAD ACTIVA'),
+      oficinaActualTexto: ofi ? ofi.nombre : String(actual.oficinaCodigo || ''),
+      responsableActualTexto: resp ? resp.nombre : String(actual.responsableCodigo || ''),
+      nuevaUnidad: actual.unidadCodigo || '',
+      nuevaOficinaCodigo: null,
+      nuevoResponsableCodigo: null,
+      nuevoAuxiliarCodigo: actual.auxiliarCodigo || null
+    };
+
+    const grupo = (this.gruposContables || []).find((g: any) => Number(g.codigo) === Number(actual.grupoCodigo));
+    this.auxiliaresTransferir = (grupo as any)?.auxiliares || [];
+    this.responsablesTransferir = [];
+    this.mostrarModalTransferir = true;
+  }
+
+  onCambioOficinaTransferir(): void {
+    const oficina = (this.oficinas || []).find(
+      (o: any) => Number(o.codigo) === Number(this.formTransferir.nuevaOficinaCodigo)
+    );
+    const lista: any[] = (oficina as any)?.responsables || (this as any).responsables?.filter(
+      (r: any) => Number(r.oficinaCodigo) === Number(this.formTransferir.nuevaOficinaCodigo)
+    ) || [];
+    this.responsablesTransferir = lista.filter(
+      (r: any) => String(r.estado || 'ACTIVO').toUpperCase() === 'ACTIVO'
+    );
+    this.formTransferir.nuevoResponsableCodigo = null;
+  }
+
+  confirmarTransferirActivo(): void {
+    const actual = this.activos[this.activoIdx];
+    const ok = this.transferirActivoSeguro(actual, {
+      nuevaUnidad: this.formTransferir.nuevaUnidad || undefined,
+      nuevaOficinaCodigo: Number(this.formTransferir.nuevaOficinaCodigo),
+      nuevoResponsableCodigo: Number(this.formTransferir.nuevoResponsableCodigo),
+      nuevoAuxiliarCodigo: this.cambiaUnidadTransferir
+        ? Number(this.formTransferir.nuevoAuxiliarCodigo)
+        : undefined
+    });
+    if (ok) {
+      this.mostrarModalTransferir = false;
+      this.cargarActivoEnFormulario(this.activoIdx);
+    }
   }
 
   cancelarActivo(): void {
@@ -835,23 +1158,21 @@ eliminarAuxiliarSeguro(grupo: any, codigoAuxiliar: number): void {
     this.mensaje = 'Operación cancelada.';
   }
 
-  eliminarActivoActual(): void {
-    if (this.activoIdx < 0) return;
-    if (!confirm(`¿Está seguro de eliminar el activo ${this.formActivo.codigo}?`)) return;
-    this.activos.splice(this.activoIdx, 1);
-    const nuevoIdx = this.activos.length > 0 ? Math.min(this.activoIdx, this.activos.length - 1) : -1;
-    this.cargarActivoEnFormulario(nuevoIdx);
-    this.guardarDatos();
-    this.mensaje = 'Activo fijo eliminado.';
+  aprobarActivo(): void {
+    if (this.activoIdx < 0 || !this.activos[this.activoIdx]) return;
+    const actual = this.activos[this.activoIdx];
+    this.aprobarActivoSeguro(actual, () => {
+      this.cargarActivoEnFormulario(this.activoIdx);
+    });
   }
 
-  aprobarActivo(): void {
-    if (this.activoIdx < 0 || this.estaEditandoActivo) return;
-    if (!confirm('¿Desea APROBAR este activo fijo? Una vez aprobado no podrá editarse.')) return;
-    this.activos[this.activoIdx].estadoRegistro = 'APROBADO';
-    this.formActivo.estadoRegistro = 'APROBADO';
-    this.guardarDatos();
-    this.mensaje = `Activo ${this.formActivo.codigo} APROBADO.`;
+  eliminarActivoActual(): void {
+    if (this.activoIdx < 0 || !this.activos[this.activoIdx]) return;
+    const actual = this.activos[this.activoIdx];
+    this.eliminarActivoSeguro(actual, () => {
+      const nuevoIdx = Math.min(this.activoIdx, this.activos.length - 1);
+      this.cargarActivoEnFormulario(nuevoIdx);
+    });
   }
 
   // --- NAVEGACIÓN ---
@@ -1919,7 +2240,24 @@ eliminarAuxiliarModo(): void {
     this.mostrarModalReinicio = false;
     window.location.href = '/';
   }
+  
+cargarActivosDesdeApi(): void {
+    this.http.get<any[]>(this.API_ACTIVOS).subscribe({
+      next: (data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          this.activos = data;
+          this.cargarActivoEnFormulario(0);
+        }
+      },
+      error: () => {
+        // Si el backend está apagado, sigue funcionando con los datos locales
+      }
+    });
+  }
+
   ngOnInit(): void {
+    this.cargarDatos();
+    this.cargarActivosDesdeApi();
     this.cargarDatos();
     if (this.backups.length === 0) {
       this.backups = [
@@ -1947,7 +2285,7 @@ return existente
   : { ...base, observaciones: '', auxiliares: [...base.auxiliares] };  });
   this.guardarDatos();
 }
-  }
+}
 
   private crearSnapshotActual(): any {
     return JSON.parse(
@@ -2057,24 +2395,63 @@ return existente
   // --- REGLAS DEL MANUAL VSIAF 2.0 ---
 
   // 1. Activos Fijos: validar antes de guardar (Nuevo / Modificar / Duplicar)
-  validarActivoFijo(activo: any, esNuevo: boolean): string | null {
+ validarActivoFijo(activo: any, esNuevo: boolean): string | null {
     const cod = String(activo.codigo || '').trim().toUpperCase();
     if (!cod) return 'El CÓDIGO del activo fijo es obligatorio.';
-    if (esNuevo && this.activos.some((a: any) => String(a.codigo).trim().toUpperCase() === cod)) {
+
+    if (
+      esNuevo &&
+      this.activos.some((a: any) => String(a.codigo || '').trim().toUpperCase() === cod)
+    ) {
       return `Error de duplicación: El código "${cod}" ya existe en la base de datos.`;
     }
-    if (!String(activo.descripcion || '').trim()) return 'La DESCRIPCIÓN del bien es obligatoria.';
+
+    if (!String(activo.descripcion || '').trim()) {
+      return 'La DESCRIPCIÓN del bien es obligatoria.';
+    }
+
+    // 1. Grupo Contable y 2. Auxiliar
     if (!activo.grupoCodigo) return 'Debe seleccionar un GRUPO CONTABLE.';
-    if (!activo.auxiliarCodigo) return 'Debe seleccionar un AUXILIAR.';
+    if (!activo.auxiliarCodigo) return 'Debe existir y seleccionar un AUXILIAR para el grupo contable.';
+
+    // 3. Oficina (obligatoria y en estado ACTIVO)
     if (!activo.oficinaCodigo) return 'Debe seleccionar una OFICINA.';
+    const oficina = (this.oficinas || []).find(
+      (o: any) => Number(o.codigo) === Number(activo.oficinaCodigo)
+    );
+    if (oficina && String(oficina.estado || 'ACTIVO').toUpperCase() !== 'ACTIVO') {
+      return `La oficina "${oficina.nombre || oficina.codigo}" está INACTIVA. Seleccione una oficina activa.`;
+    }
+
+    // 4. Responsable (obligatorio, ACTIVO y perteneciente a la oficina elegida)
     if (!activo.responsableCodigo) return 'Debe seleccionar un RESPONSABLE.';
+    const listaResp: any[] = (oficina as any)?.responsables || (this as any).responsables || [];
+    const resp = listaResp.find(
+      (r: any) => Number(r.codigo) === Number(activo.responsableCodigo)
+    );
+    if (resp) {
+      if (String(resp.estado || 'ACTIVO').toUpperCase() !== 'ACTIVO') {
+        return `El responsable "${resp.nombre || resp.codigo}" está INACTIVO. Seleccione un responsable activo.`;
+      }
+      if (resp.oficinaCodigo && Number(resp.oficinaCodigo) !== Number(activo.oficinaCodigo)) {
+        return 'El responsable seleccionado no pertenece a la oficina elegida.';
+      }
+    }
+
+    // 5. Estado físico y Organismo Financiador
     if (!['Bueno', 'Regular', 'Malo'].includes(activo.estadoActivo)) {
       return 'Debe seleccionar un ESTADO ACTIVO válido (Bueno, Regular o Malo).';
     }
     if (!String(activo.orgFinanciador || '').trim()) {
       return 'Debe seleccionar un Organismo Financiador (campo obligatorio en vSIAF 2.0).';
     }
-    if (Number(activo.costoInicial) <= 0) return 'El COSTO INICIAL debe ser mayor a 0.';
+
+    // 6. Costo inicial válido (evita vacío, NaN, 0 o negativos)
+    const costo = Number(activo.costoInicial);
+    if (!Number.isFinite(costo) || costo <= 0) {
+      return 'El COSTO INICIAL debe ser un número mayor a 0.';
+    }
+
     return null;
   }
 
@@ -2082,7 +2459,10 @@ return existente
   puedeEliminarActivo(activo: any): boolean {
     const estado = String(activo?.estadoRegistro || activo?.estado || '').toUpperCase();
     if (estado !== 'ELABORADO') {
-      alert(`Operación denegada: No se puede eliminar un activo en estado ${estado || 'APROBADO'}. Solo se permite eliminar registros en estado ELABORADO.`);
+      this.mostrarError(
+        `No se puede eliminar un activo en estado ${estado || 'APROBADO'}.\nSolo se permite eliminar registros en estado ELABORADO.`,
+        'Operación Denegada'
+      );
       return false;
     }
     return true;
