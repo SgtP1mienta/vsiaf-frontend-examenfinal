@@ -656,7 +656,7 @@
         </div>
       </div>
 <!-- BARRA LATERAL DERECHA DE ACCIONES -->
-<div style="display: flex; flex-direction: column; gap: 6px; width: 92px; flex-shrink: 0;">
+<div style="display: flex; flex-direction: column; gap: 6px; width: 92px; flex-shrink: 0;"class="vsiaf-sidebar-actions">  
         <button type="button" class="vsiaf-btn" (click)="nuevoOGuardarActivo()">{{ estaEditandoActivo ? 'Guardar' : 'Nuevo' }}</button>
         <button type="button" class="vsiaf-btn" (click)="modificarActivo()" [disabled]="estaEditandoActivo || activoIdx < 0 || formActivo.estadoRegistro === 'BAJA'">Modificar</button>
         <button type="button" class="vsiaf-btn" (click)="duplicarActivo()" [disabled]="estaEditandoActivo || activoIdx < 0">Duplicar</button>

@@ -2,109 +2,305 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  font-family: Tahoma, Arial, sans-serif;
+  overflow: hidden;
+  background: #ffffff;
 }
 
+/* Menú superior clásico */
 .vsiaf-menubar {
-  background: #f5f6f7;
-  border-bottom: 1px solid #ccc;
-  padding: 2px 8px;
+  background: linear-gradient(180deg, #ffffff 0%, #e9edf2 100%);
+  border-bottom: 1px solid #b5c4d4;
+  padding: 3px 10px;
   display: flex;
-  gap: 14px;
+  gap: 16px;
   font-size: 12px;
+  color: #111;
 }
 
+.vsiaf-menubar .menu-item {
+  cursor: pointer;
+  padding: 1px 4px;
+
+  &:hover {
+    background: #d6e6f7;
+    border-radius: 2px;
+  }
+}
+
+/* Subbarra plateada "SISTEMA DE ACTIVOS FIJOS" */
+.vsiaf-subbar {
+  background: linear-gradient(180deg, #dde4ec 0%, #c6d2df 100%);
+  border-bottom: 1px solid #8ea3b8;
+  padding: 3px 10px;
+  font-size: 11px;
+  color: #111;
+  letter-spacing: 0.3px;
+}
+
+/* Banner azul VS.I.A.F */
 .vsiaf-banner {
-  background: linear-gradient(90deg, var(--vsiaf-header-start) 0%, var(--vsiaf-header-end) 100%);
+  background: linear-gradient(
+    180deg,
+    #4c8bc6 0%,
+    #3574b0 48%,
+    #1f5487 100%
+  );
   color: #fff;
-  padding: 8px 16px;
+  padding: 10px 28px 12px 18px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 2px solid #0e3059;
+  border-bottom: 2px solid #0d3b66;
+  min-height: 76px;
+  box-sizing: border-box;
 }
 
 .banner-left {
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-
-.banner-left h1 {
-  margin: 0;
-  font-size: 20px;
-  letter-spacing: 2px;
-}
-
-.banner-left p {
-  margin: 0;
-  font-size: 11px;
-  opacity: 0.9;
+  gap: 18px;
 }
 
 .flag-bo {
-  width: 34px;
-  height: 24px;
+  width: 64px;
+  height: 46px;
   display: flex;
   flex-direction: column;
-  border: 1px solid #fff;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  transform: skewX(-10deg);
 }
-.flag-bo .red { flex: 1; background: #d52b1e; }
-.flag-bo .yellow { flex: 1; background: #f9e300; }
-.flag-bo .green { flex: 1; background: #007934; }
+.flag-bo .red { flex: 1; background: linear-gradient(90deg, #d52b1e, #ff4b3a); }
+.flag-bo .yellow { flex: 1; background: linear-gradient(90deg, #f9e300, #fff066); }
+.flag-bo .green { flex: 1; background: linear-gradient(90deg, #007934, #149e4f); }
+
+.banner-title-box h1 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 4px;
+  line-height: 1;
+  text-shadow: 2px 2px 3px rgba(0, 0, 0, 0.45);
+}
+
+.banner-title-box p {
+  margin: 3px 0 0 12px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 14px;
+  color: #e6f2ff;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.4);
+}
 
 .banner-right {
-  text-align: right;
+  text-align: left;
   font-size: 11px;
   line-height: 1.5;
+  min-width: 145px;
 }
 
-.vsiaf-contextbar {
-  background: #e3edf8;
-  border-bottom: 1px solid #9eb8d6;
-  padding: 4px 16px;
-  display: flex;
-  gap: 24px;
-  font-size: 12px;
-  color: #0d2c54;
-}
-
+/* Espacio principal */
 .vsiaf-workspace {
   display: flex;
   flex: 1;
   overflow: hidden;
 }
 
+/* Sidebar blanco con botones estilo vSIAF */
 .vsiaf-sidebar {
-  width: 195px;
-  background: #c8dcf2;
-  border-right: 1px solid #8eaad0;
-  padding: 12px 10px;
+  width: 186px;
+  background: #ffffff;
+  border-right: 2px solid #0d457a;
+  padding: 16px 8px 10px 8px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  flex-shrink: 0;
+  overflow-y: auto;
+}
+
+.sidebar-title {
+  text-align: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: #0d3b66;
+  margin-bottom: 12px;
+  letter-spacing: 0.3px;
+}
+
+.sidebar-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .vsiaf-nav-btn {
   width: 100%;
-  padding: 7px 10px;
-  font-family: Tahoma, Arial, sans-serif;
-  font-size: 12px;
-  font-weight: 700;
-  color: #0e2849;
-  border: 1px solid #416d9c;
-  border-radius: 4px;
+  padding: 3px;
+  background: #ffffff;
+  border: 1px solid #4f79a3;
+  border-radius: 5px;
   cursor: pointer;
-  background: linear-gradient(180deg, #ffffff 0%, #d9e9f9 48%, #b2d0ee 52%, #d6e7f8 100%);
-  box-shadow: inset 0 1px 0 #ffffff, 0 1px 2px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+
+  .vsiaf-nav-btn-inner {
+    display: block;
+    width: 100%;
+    padding: 5px 4px;
+    font-family: Tahoma, Arial, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    color: #000000;
+    border-radius: 3px;
+    border: 1px solid #7ea8d4;
+    background: linear-gradient(
+      180deg,
+      #eef6ff 0%,
+      #b7d6f5 48%,
+      #8cbce9 52%,
+      #d6eaff 100%
+    );
+    box-sizing: border-box;
+  }
+
+  &:hover .vsiaf-nav-btn-inner {
+    background: linear-gradient(
+      180deg,
+      #ffffff 0%,
+      #a5cdf5 48%,
+      #71aee8 52%,
+      #cce5ff 100%
+    );
+  }
+
+  &.active .vsiaf-nav-btn-inner {
+    background: linear-gradient(
+      180deg,
+      #4a82bd 0%,
+      #1f538a 50%,
+      #10345c 100%
+    );
+    color: #ffffff;
+    border-color: #09223d;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
+  }
+}
+
+/* Contenido derecho con fondo institucional azul */
+.vsiaf-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    #f2f7fc 0%,
+    #b7d8ee 22%,
+    #78a9cc 62%,
+    #1b4c7c 100%
+  );
+  position: relative;
+}
+
+/* Barra de entidad y unidad */
+.vsiaf-contextbar {
+  padding: 8px 14px 4px 14px;
+  font-size: 12px;
+  color: #1b4978;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.context-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ctx-label {
+  font-weight: 700;
+  color: #0d3b66;
+  min-width: 64px;
+}
+
+.ctx-code {
+  font-weight: 600;
+  color: #2b5a88;
+}
+
+.ctx-name {
+  color: #2b5a88;
+}
+
+.ctx-gestion {
+  margin-left: auto;
+  color: #0d3b66;
+  font-size: 11px;
+}
+
+.ctx-change-btn {
+  padding: 1px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  background: linear-gradient(180deg, #ffffff 0%, #dce8f5 100%);
+  border: 1px solid #6b91b8;
+  border-radius: 3px;
+  color: #0d3b66;
 
   &:hover {
-    background: linear-gradient(180deg, #ffffff 0%, #c4e0fc 48%, #8cbef2 52%, #c2dffa 100%);
+    background: #cfe2f7;
   }
+}
 
-  &.active {
-    background: linear-gradient(180deg, #3b73b5 0%, #1b467a 50%, #12335c 100%);
-    color: #ffffff;
-    border-color: #0b223d;
-    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+/* Zona donde se renderizan las ventanas de los módulos */
+.vsiaf-stage {
+  flex: 1;
+  overflow: auto;
+  padding: 6px 12px 12px 12px;
+}
+
+/* Franja inferior azul oscuro con Acerca de.. y Salir */
+.vsiaf-bottom-strip {
+  background: linear-gradient(180deg, #16487a 0%, #0d355e 100%);
+  padding: 6px 14px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid #2b6094;
+}
+
+.vsiaf-dark-btn {
+  padding: 3px 14px;
+  font-family: Tahoma, Arial, sans-serif;
+  font-size: 11px;
+  color: #ffffff;
+  background: linear-gradient(180deg, #4b86a8 0%, #1d4f6e 50%, #092233 51%, #143d54 100%);
+  border: 1px solid #7aa6c4;
+  border-radius: 3px;
+  cursor: pointer;
+
+  &:hover {
+    filter: brightness(1.15);
   }
+}
+
+/* Barra de estado inferior */
+.vsiaf-statusbar {
+  background: #f0f0f0;
+  border-top: 1px solid #b8b8b8;
+  padding: 2px 12px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  font-size: 11px;
+  color: #222;
+}
+
+.status-cell {
+  border-left: 1px solid #cccccc;
+  padding-left: 10px;
 }

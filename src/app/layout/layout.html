@@ -2,7 +2,15 @@
   <!-- Barra de menú superior -->
   <div class="vsiaf-menubar">
     <span class="menu-item">Sistema</span>
+    <span class="menu-item">Edicion</span>
+    <span class="menu-item">Opciones</span>
+    <span class="menu-item">Reportes</span>
     <span class="menu-item">Ayuda</span>
+  </div>
+
+  <!-- Subbarra superior -->
+  <div class="vsiaf-subbar">
+    SISTEMA DE ACTIVOS FIJOS
   </div>
 
   <!-- Banner institucional -->
@@ -13,9 +21,9 @@
         <span class="yellow"></span>
         <span class="green"></span>
       </div>
-      <div>
-        <h1>V.S.I.A.F.</h1>
-        <p>SISTEMA DE ACTIVOS FIJOS - Ministerio de Economía y Finanzas Públicas</p>
+      <div class="banner-title-box">
+        <h1>VS.I.A.F</h1>
+        <p>Sistema de Activos Fijos</p>
       </div>
     </div>
     <div class="banner-right">
@@ -24,41 +32,65 @@
     </div>
   </header>
 
-  <!-- Barra de contexto -->
-  <div class="vsiaf-contextbar">
-    <span>ENTIDAD:<button type="button" (click)="mostrarModalEntidad = true" style="margin-left: 6px; font-size: 11px; cursor: pointer;">Cambiar</button> {{ entidadActiva?.codigo || '0' }} &nbsp; {{ entidadActiva?.nombre || 'Sin asignar' }}</span>
-    <span><strong>UNIDAD ACTIVA:</strong> {{ unidadActiva }}</span>
-    <span><strong>GESTIÓN:</strong> 2026</span>
-  </div>
-
-  <!-- Cuerpo principal: Menú lateral + Ventana activa -->
+  <!-- Cuerpo principal: Menú lateral blanco + Área de trabajo azul -->
   <div class="vsiaf-workspace">
     <aside class="vsiaf-sidebar">
-      @for (item of menu; track item.label) {
-        <button
-          type="button"
-          class="vsiaf-nav-btn"
-          [class.active]="active() === item.label"
-          (click)="select(item)"
-        >
-          {{ item.label }}
-        </button>
-      }
+      <div class="sidebar-title">MENU PRINCIPAL</div>
+
+      <div class="sidebar-menu-list">
+        @for (item of menu; track item.label) {
+          <button
+            type="button"
+            class="vsiaf-nav-btn"
+            [class.active]="active() === item.label"
+            (click)="select(item)"
+          >
+            <span class="vsiaf-nav-btn-inner">{{ item.label }}</span>
+          </button>
+        }
+      </div>
     </aside>
 
     <main class="vsiaf-content">
-      <router-outlet></router-outlet>
+      <!-- Barra de contexto superior (Entidad / Unidad) -->
+      <div class="vsiaf-contextbar">
+        <div class="context-row">
+          <span class="ctx-label">ENTIDAD:</span>
+          <span class="ctx-code">{{ entidadActiva?.codigo || '0' }}</span>
+          <span class="ctx-name">{{ entidadActiva?.nombre || 'Sin asignar' }}</span>
+          <button type="button" class="ctx-change-btn" (click)="mostrarModalEntidad = true">
+            Cambiar
+          </button>
+        </div>
+        <div class="context-row">
+          <span class="ctx-label">UNIDAD:</span>
+          <span class="ctx-name">{{ unidadActiva }}</span>
+          <span class="ctx-gestion"><strong>GESTIÓN:</strong> 2026</span>
+        </div>
+      </div>
+
+      <!-- Ventana del módulo activo -->
+      <div class="vsiaf-stage">
+        <router-outlet></router-outlet>
+      </div>
+
+      <!-- Franja azul inferior con botones Acerca de.. / Salir -->
+      <div class="vsiaf-bottom-strip">
+        <button type="button" class="vsiaf-dark-btn">Acerca de..</button>
+        <button type="button" class="vsiaf-dark-btn">Salir</button>
+      </div>
     </main>
   </div>
 
-  <!-- Barra de estado inferior -->
+  <!-- Barra de estado inferior estilo Windows -->
   <footer class="vsiaf-statusbar">
-    <span>👤 admin</span>
-    <span>📁 c:\vsiaf\</span>
-    <span>📅 Gestión 2026</span>
+    <span class="status-cell">👤 admin</span>
+    <span class="status-cell">📁 c:\vsiaf\</span>
+    <span class="status-cell">📅 2026</span>
   </footer>
 </div>
 
+<!-- MODAL INSTALACIÓN ENTIDAD -->
 <div *ngIf="mostrarModalEntidad" style="position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; z-index: 10000;">
   <div class="vsiaf-window" style="width: 520px; max-width: 95vw; margin: 0;">
     <div class="vsiaf-window-title"><span>INSTALACIÓN ENTIDAD</span></div>
@@ -71,11 +103,11 @@
       </div>
       <div class="vsiaf-field">
         <label style="min-width: 85px;">Sigla:</label>
-        <input [value]="entidadPreview?.sigla || ''" readonly style="width: 140px;" />
+        <input [value]="entidadPreview?.sigla || ''" readonly style="width: 140px; background: #d9e8fb;" />
       </div>
       <div class="vsiaf-field">
         <label style="min-width: 85px;">Institución:</label>
-        <input [value]="entidadPreview?.nombre || ''" readonly style="flex: 1;" />
+        <input [value]="entidadPreview?.nombre || ''" readonly style="flex: 1; background: #d9e8fb;" />
       </div>
       <div style="display: flex; gap: 10px; justify-content: center; margin-top: 14px;">
         <button type="button" class="vsiaf-btn" (click)="confirmarEntidad()" style="width: 90px;">OK</button>
