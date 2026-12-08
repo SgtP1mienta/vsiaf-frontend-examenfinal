@@ -1181,24 +1181,51 @@ export class ModuloVistaComponent implements OnInit {
   irUltimoActivo(): void { if (this.activos.length > 0) this.cargarActivoEnFormulario(this.activos.length - 1); }
 
   // --- MODAL BUSCAR ---
+  obtenerNombreGrupo(activo: any): string {
+    if (activo.grupoNombre || activo.codcont) return String(activo.grupoNombre || activo.codcont);
+    const g = this.gruposContables?.find((x: any) => String(x.codigo) === String(activo.grupoCodigo));
+    return g ? g.nombre : String(activo.grupoCodigo ?? '');
+  }
+
+  obtenerNombreAuxiliar(activo: any): string {
+    if (activo.auxiliarNombre || activo.auxiliar) return String(activo.auxiliarNombre || activo.auxiliar);
+    return String(activo.auxiliarCodigo ?? '');
+  }
+
+  obtenerNombreOficina(activo: any): string {
+    if (activo.oficinaNombre || activo.oficina) return String(activo.oficinaNombre || activo.oficina);
+    const o = this.oficinas?.find((x: any) => String(x.codigo) === String(activo.oficinaCodigo));
+    return o ? o.nombre : String(activo.oficinaCodigo ?? '');
+  }
+
+  obtenerNombreResponsable(activo: any): string {
+    if (activo.responsableNombre || activo.responsable) return String(activo.responsableNombre || activo.responsable);
+    return String(activo.responsableCodigo ?? '');
+  }
+
   get opcionesGrupoBuscar(): string[] {
-    return Array.from(new Set(this.activos.map(a => a.grupo || a.codcont || '').filter(Boolean)));
+    return Array.from(new Set(this.activos.map(a => this.obtenerNombreGrupo(a)).filter(Boolean)));
   }
 
   get opcionesAuxiliarBuscar(): string[] {
-    return Array.from(new Set(this.activos.map(a => a.auxiliar || '').filter(Boolean)));
+    return Array.from(new Set(this.activos.map(a => this.obtenerNombreAuxiliar(a)).filter(Boolean)));
   }
 
   get opcionesOficinaBuscar(): string[] {
-    return Array.from(new Set(this.activos.map(a => a.oficina || '').filter(Boolean)));
+    return Array.from(new Set(this.activos.map(a => this.obtenerNombreOficina(a)).filter(Boolean)));
   }
 
   get opcionesResponsableBuscar(): string[] {
-    return Array.from(new Set(this.activos.map(a => a.responsable || '').filter(Boolean)));
+    return Array.from(new Set(this.activos.map(a => this.obtenerNombreResponsable(a)).filter(Boolean)));
   }
 
   get opcionesCodigoBuscar(): string[] {
-    return Array.from(new Set(this.activos.map(a => a.codigo || '').filter(Boolean)));
+    return Array.from(new Set(this.activos.map(a => String(a.codigo || '')).filter(Boolean)));
+  }
+
+  get filasVaciasBuscar(): number[] {
+    const faltantes = Math.max(0, 8 - this.resultadosBuscar.length);
+    return Array(faltantes).fill(0);
   }
 
   abrirModalBuscar(): void {
@@ -1229,13 +1256,13 @@ export class ModuloVistaComponent implements OnInit {
   ejecutarBuscar(): void {
     const f = this.filtroBuscar;
     this.resultadosBuscar = this.activos.filter(a => {
-      const grupoVal = String(a.grupo || a.codcont || '').toLowerCase();
-      const auxVal = String(a.auxiliar || '').toLowerCase();
-      const ofiVal = String(a.oficina || '').toLowerCase();
-      const respVal = String(a.responsable || '').toLowerCase();
+      const grupoVal = this.obtenerNombreGrupo(a).toLowerCase();
+      const auxVal = this.obtenerNombreAuxiliar(a).toLowerCase();
+      const ofiVal = this.obtenerNombreOficina(a).toLowerCase();
+      const respVal = this.obtenerNombreResponsable(a).toLowerCase();
       const codVal = String(a.codigo || '').toLowerCase();
-      const estVal = String(a.estado || 'ELABORADO').toUpperCase();
-      const costoVal = Number(a.costoInicial ?? a.costo ?? 0);
+      const estVal = String(a.estadoRegistro || a.estado || 'ELABORADO').toUpperCase();
+      const costoVal = Number(a.costoInicial ?? 0);
 
       if (f.grupo && grupoVal !== f.grupo.toLowerCase()) return false;
       if (f.auxiliar && auxVal !== f.auxiliar.toLowerCase()) return false;
@@ -1283,7 +1310,7 @@ export class ModuloVistaComponent implements OnInit {
 
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
-  }
+  }  
   abrirBuscarActivo(): void {
     this.limpiarBuscarActivo();
     this.mostrarModalBuscarActivo = true;

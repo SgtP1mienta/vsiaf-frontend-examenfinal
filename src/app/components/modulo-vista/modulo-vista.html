@@ -676,7 +676,7 @@
   >
     <div
       [style.transform]="'translate(' + posModalBuscar.x + 'px, ' + posModalBuscar.y + 'px)'"
-      style="width: 780px; max-width: 95vw; background: #f0f4f8; border: 2px solid #4a7ebb; box-shadow: 0 8px 24px rgba(0,0,0,0.35); font-family: Tahoma, Arial, sans-serif; font-size: 11px; color: #111;"
+      style="width: 790px; max-width: 96vw; background: #f2f4f7; border: 2px solid #4a7ebb; box-shadow: 0 8px 24px rgba(0,0,0,0.35); font-family: Tahoma, Arial, sans-serif; font-size: 11px; color: #111;"
     >
       <!-- Barra de título arrastrable -->
       <div
@@ -693,44 +693,44 @@
         </button>
       </div>
 
-      <div style="padding: 10px 12px;">
-        <!-- Subtítulo -->
-        <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-weight: bold; color: #1b3f6b;">
-          <span style="font-size: 15px;">🔍</span>
-          <span>SELECCION DE CRITERIO DE BUSQUEDA</span>
+      <div style="padding: 8px 10px 10px 10px;">
+        <!-- Encabezado con icono -->
+        <div style="display: flex; align-items: center; gap: 60px; margin-bottom: 6px;">
+          <span style="font-weight: bold; color: #004080; font-size: 12px;">SELECCION DE CRITERIO DE BUSQUEDA</span>
+          <span style="font-size: 20px; background: #fff; border: 1px solid #c5d2e0; padding: 2px 6px; border-radius: 3px;">🔎</span>
         </div>
 
-        <!-- Barra de 7 criterios -->
-        <div style="display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.1fr 1fr 0.7fr 1fr; gap: 4px; align-items: stretch;">
-          <div style="background: #1b4f8a; color: #fff; padding: 4px; font-weight: bold; text-align: center;">Grupo Contable</div>
-          <div style="background: #1b4f8a; color: #fff; padding: 4px; font-weight: bold; text-align: center;">Auxiliar</div>
-          <div style="background: #1b4f8a; color: #fff; padding: 4px; font-weight: bold; text-align: center;">Oficina</div>
-          <div style="background: #1b4f8a; color: #fff; padding: 4px; font-weight: bold; text-align: center;">Responsable</div>
-          <div style="background: #1b4f8a; color: #fff; padding: 4px; font-weight: bold; text-align: center;">Código</div>
-          <div style="background: #1b4f8a; color: #fff; padding: 4px; font-weight: bold; text-align: center;">Costo</div>
-          <div style="background: #1b4f8a; color: #fff; padding: 4px; font-weight: bold; text-align: center;">Estado Registro</div>
+        <!-- Barra de 7 criterios (estilo vSIAF) -->
+        <div style="display: grid; grid-template-columns: 1.35fr 0.75fr 0.9fr 1.25fr 1.6fr 0.9fr 1.15fr; gap: 3px; align-items: stretch;">
+          <div style="background: #004080; color: #fff; padding: 4px 2px; text-align: center; border: 1px solid #002b55;">Grupo Contable</div>
+          <div style="background: #004080; color: #fff; padding: 4px 2px; text-align: center; border: 1px solid #002b55;">Auxiliar</div>
+          <div style="background: #004080; color: #fff; padding: 4px 2px; text-align: center; border: 1px solid #002b55;">Oficina</div>
+          <div style="background: #004080; color: #fff; padding: 4px 2px; text-align: center; border: 1px solid #002b55;">Responsable</div>
+          <div style="background: #004080; color: #fff; padding: 4px 2px; text-align: center; border: 1px solid #002b55;">Código</div>
+          <div style="background: #004080; color: #fff; padding: 4px 2px; text-align: center; border: 1px solid #002b55;">Costo</div>
+          <div style="background: #004080; color: #fff; padding: 4px 2px; text-align: center; border: 1px solid #002b55;">Estado Registro</div>
 
-          <select [(ngModel)]="filtroBuscar.grupo" style="width: 100%; height: 22px; font-size: 11px;">
+          <select [(ngModel)]="filtroBuscar.grupo" style="width: 100%; height: 22px; font-size: 11px; background: #dcebfd; border: 1px solid #7f9db9;">
             <option value=""></option>
             <option *ngFor="let g of opcionesGrupoBuscar" [value]="g">{{ g }}</option>
           </select>
 
-          <select [(ngModel)]="filtroBuscar.auxiliar" style="width: 100%; height: 22px; font-size: 11px;">
+          <select [(ngModel)]="filtroBuscar.auxiliar" style="width: 100%; height: 22px; font-size: 11px; background: #dcebfd; border: 1px solid #7f9db9;">
             <option value=""></option>
             <option *ngFor="let aux of opcionesAuxiliarBuscar" [value]="aux">{{ aux }}</option>
           </select>
 
-          <select [(ngModel)]="filtroBuscar.oficina" style="width: 100%; height: 22px; font-size: 11px;">
+          <select [(ngModel)]="filtroBuscar.oficina" style="width: 100%; height: 22px; font-size: 11px; background: #dcebfd; border: 1px solid #7f9db9;">
             <option value=""></option>
             <option *ngFor="let o of opcionesOficinaBuscar" [value]="o">{{ o }}</option>
           </select>
 
-          <select [(ngModel)]="filtroBuscar.responsable" style="width: 100%; height: 22px; font-size: 11px;">
+          <select [(ngModel)]="filtroBuscar.responsable" style="width: 100%; height: 22px; font-size: 11px; background: #dcebfd; border: 1px solid #7f9db9;">
             <option value=""></option>
             <option *ngFor="let r of opcionesResponsableBuscar" [value]="r">{{ r }}</option>
           </select>
 
-          <select [(ngModel)]="filtroBuscar.codigo" style="width: 100%; height: 22px; font-size: 11px;">
+          <select [(ngModel)]="filtroBuscar.codigo" style="width: 100%; height: 22px; font-size: 11px; background: #dcebfd; border: 1px solid #7f9db9;">
             <option value=""></option>
             <option *ngFor="let c of opcionesCodigoBuscar" [value]="c">{{ c }}</option>
           </select>
@@ -739,50 +739,51 @@
             type="number"
             [(ngModel)]="filtroBuscar.costo"
             (keydown.enter)="ejecutarBuscar()"
-            style="width: 100%; height: 22px; font-size: 11px; box-sizing: border-box;"
+            style="width: 100%; height: 22px; font-size: 11px; background: #dcebfd; border: 1px solid #7f9db9; box-sizing: border-box;"
           />
 
-          <select [(ngModel)]="filtroBuscar.estado" style="width: 100%; height: 22px; font-size: 11px;">
+          <select [(ngModel)]="filtroBuscar.estado" style="width: 100%; height: 22px; font-size: 11px; background: #dcebfd; border: 1px solid #7f9db9;">
             <option value=""></option>
             <option value="ELABORADO">ELABORADO</option>
             <option value="APROBADO">APROBADO</option>
+            <option value="BAJA">BAJA</option>
           </select>
         </div>
 
         <!-- Botones Limpiar y Buscar -->
-        <div style="display: flex; justify-content: flex-end; gap: 8px; margin: 10px 0 6px 0;">
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin: 8px 0 4px 0;">
           <button
             type="button"
             (click)="limpiarFiltrosBuscar()"
-            style="padding: 4px 12px; cursor: pointer; background: #e7eef6; border: 1px solid #7f9db9; display: flex; flex-direction: column; align-items: center; min-width: 66px;"
+            style="padding: 3px 10px; cursor: pointer; background: linear-gradient(to bottom, #f8fbff, #dcebfd); border: 1px solid #5b82a6; border-radius: 3px; display: flex; flex-direction: column; align-items: center; min-width: 64px;"
           >
-            <span style="font-size: 14px;">🧹</span>
-            <span>Limpiar</span>
+            <span style="font-size: 13px;">🧹</span>
+            <span><u>L</u>impiar</span>
           </button>
           <button
             type="button"
             (click)="ejecutarBuscar()"
-            style="padding: 4px 12px; cursor: pointer; background: #e7eef6; border: 1px solid #7f9db9; display: flex; flex-direction: column; align-items: center; min-width: 66px;"
+            style="padding: 3px 10px; cursor: pointer; background: linear-gradient(to bottom, #ffffff, #e6e6e6); border: 1px solid #7f9db9; border-radius: 3px; display: flex; flex-direction: column; align-items: center; min-width: 64px;"
           >
-            <span style="font-size: 14px;">🔍</span>
-            <span>Buscar</span>
+            <span style="font-size: 13px;">🔭</span>
+            <span><u>B</u>uscar</span>
           </button>
         </div>
 
-        <!-- Tabla REGISTROS ENCONTRADOS -->
-        <div style="font-weight: bold; margin-bottom: 4px; color: #1b3f6b;">REGISTROS ENCONTRADOS</div>
-        <div style="border: 1px solid #7f9db9; background: #fff; height: 185px; overflow: auto;">
-          <table style="width: 100%; border-collapse: collapse; min-width: 740px; font-size: 11px;">
+        <!-- Tabla REGISTROS ENCONTRADOS (verde claro + selección azul vSIAF) -->
+        <div style="font-weight: bold; margin-bottom: 3px; color: #004080; font-size: 12px;">REGISTROS ENCONTRADOS</div>
+        <div style="border: 1px solid #7f9db9; background: #e2ffe2; height: 195px; overflow: auto;">
+          <table style="width: 100%; border-collapse: collapse; min-width: 880px; font-size: 12px; font-family: Arial, sans-serif;">
             <thead>
-              <tr style="background: #d9e4f1; position: sticky; top: 0;">
-                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: left;">UNIDAD</th>
-                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: left;">CODIGO</th>
-                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: left;">CODCONT</th>
-                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: left;">AUXILIAR</th>
-                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: right;">VIDA_UTIL</th>
-                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: left;">OFICINA</th>
-                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: left;">RESPONSABLE</th>
-                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: left;">DESCRIPCION</th>
+              <tr style="background: linear-gradient(to bottom, #ffffff, #ececec); position: sticky; top: 0; z-index: 2;">
+                <th style="border: 1px solid #999; padding: 3px 6px; text-align: left; font-weight: normal; width: 65px;">UNIDAD</th>
+                <th style="border: 1px solid #999; padding: 3px 6px; text-align: center; font-weight: normal; width: 150px;">CODIGO</th>
+                <th style="border: 1px solid #999; padding: 3px 6px; text-align: center; font-weight: normal; width: 155px;">CODCONT</th>
+                <th style="border: 1px solid #999; padding: 3px 6px; text-align: center; font-weight: normal; width: 125px;">AUXILIAR</th>
+                <th style="border: 1px solid #999; padding: 3px 6px; text-align: left; font-weight: normal; width: 78px;">VIDA UTIL</th>
+                <th style="border: 1px solid #999; padding: 3px 6px; text-align: center; font-weight: normal; width: 105px;">OFICINA</th>
+                <th style="border: 1px solid #999; padding: 3px 6px; text-align: left; font-weight: normal; width: 115px;">RESPONSABLE</th>
+                <th style="border: 1px solid #999; padding: 3px 6px; text-align: center; font-weight: normal; min-width: 210px;">DESCRIPCION</th>
               </tr>
             </thead>
             <tbody>
@@ -790,42 +791,55 @@
                 *ngFor="let item of resultadosBuscar"
                 (click)="seleccionarFilaBuscar(item)"
                 (dblclick)="seleccionarFilaBuscar(item); aceptarBuscar()"
-                [style.background]="activoSeleccionadoBuscar?.codigo === item.codigo ? '#cce0ff' : '#fff'"
+                [style.background]="activoSeleccionadoBuscar?.codigo === item.codigo ? '#99ccff' : '#e2ffe2'"
+                [style.color]="activoSeleccionadoBuscar?.codigo === item.codigo ? '#ffffff' : '#000000'"
                 style="cursor: pointer;"
               >
-                <td style="border: 1px solid #d0d7e5; padding: 3px 6px;">{{ item.unidad || 'CONSTPOT' }}</td>
-                <td style="border: 1px solid #d0d7e5; padding: 3px 6px;">{{ item.codigo }}</td>
-                <td style="border: 1px solid #d0d7e5; padding: 3px 6px;">{{ item.grupo || item.grupoCodigo || item.codcont }}</td>
-                <td style="border: 1px solid #d0d7e5; padding: 3px 6px;">{{ item.auxiliar || item.auxiliarCodigo }}</td>
-                <td style="border: 1px solid #d0d7e5; padding: 3px 6px; text-align: right;">{{ item.vidaUtil ?? item.vidaAnios ?? 40 | number:'1.2-2' }}</td>
-                <td style="border: 1px solid #d0d7e5; padding: 3px 6px;">{{ item.oficina || item.oficinaCodigo }}</td>
-                <td style="border: 1px solid #d0d7e5; padding: 3px 6px;">{{ item.responsable || item.responsableCodigo }}</td>
-                <td style="border: 1px solid #d0d7e5; padding: 3px 6px;">{{ item.descripcion }}</td>
-              </tr>
-              <tr *ngIf="resultadosBuscar.length === 0">
-                <td colspan="8" style="text-align: center; padding: 20px; color: #666;">
-                  No se encontraron registros con los criterios seleccionados.
+                <td
+                  [style.background]="activoSeleccionadoBuscar?.codigo === item.codigo ? '#0066b3' : 'transparent'"
+                  style="border: 1px solid #111; padding: 2px 5px; white-space: nowrap;"
+                >
+                  {{ item.unidad || 'CONSTPOT' }}
                 </td>
+                <td style="border: 1px solid #111; padding: 2px 5px; white-space: nowrap;">{{ item.codigo }}</td>
+                <td style="border: 1px solid #111; padding: 2px 5px; white-space: nowrap;">{{ obtenerNombreGrupo(item) }}</td>
+                <td style="border: 1px solid #111; padding: 2px 5px; white-space: nowrap;">{{ obtenerNombreAuxiliar(item) }}</td>
+                <td style="border: 1px solid #111; padding: 2px 5px; text-align: right; white-space: nowrap;">{{ item.vidaUtil ?? item.vidaAnios ?? 40 | number:'1.2-2' }}</td>
+                <td style="border: 1px solid #111; padding: 2px 5px; white-space: nowrap;">{{ obtenerNombreOficina(item) }}</td>
+                <td style="border: 1px solid #111; padding: 2px 5px; white-space: nowrap;">{{ obtenerNombreResponsable(item) }}</td>
+                <td style="border: 1px solid #111; padding: 2px 5px; white-space: nowrap;">{{ item.descripcion }}</td>
+              </tr>
+
+              <!-- Filas vacías verde claro para completar la grilla como vSIAF -->
+              <tr *ngFor="let _ of filasVaciasBuscar" style="background: #e2ffe2; height: 21px;">
+                <td style="border: 1px solid #111;"></td>
+                <td style="border: 1px solid #111;"></td>
+                <td style="border: 1px solid #111;"></td>
+                <td style="border: 1px solid #111;"></td>
+                <td style="border: 1px solid #111;"></td>
+                <td style="border: 1px solid #111;"></td>
+                <td style="border: 1px solid #111;"></td>
+                <td style="border: 1px solid #111;"></td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <!-- Botones inferiores Aceptar / Salir -->
-        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
+        <!-- Botones inferiores Aceptar / Salir (azul oscuro vSIAF) -->
+        <div style="display: flex; justify-content: flex-end; gap: 14px; margin-top: 10px;">
           <button
             type="button"
             (click)="aceptarBuscar()"
-            style="padding: 5px 22px; cursor: pointer; background: #e7eef6; border: 1px solid #7f9db9; font-weight: bold;"
+            style="padding: 4px 28px; cursor: pointer; background: linear-gradient(to bottom, #4b86a8 0%, #1d4f6e 50%, #092233 51%, #143d54 100%); color: #fff; border: 1px solid #092233; border-radius: 3px; font-size: 12px;"
           >
-            Aceptar
+            <u>A</u>ceptar
           </button>
           <button
             type="button"
             (click)="cerrarModalBuscar()"
-            style="padding: 5px 22px; cursor: pointer; background: #e7eef6; border: 1px solid #7f9db9;"
+            style="padding: 4px 32px; cursor: pointer; background: linear-gradient(to bottom, #4b86a8 0%, #1d4f6e 50%, #092233 51%, #143d54 100%); color: #fff; border: 1px solid #092233; border-radius: 3px; font-size: 12px;"
           >
-            Salir
+            <u>S</u>alir
           </button>
         </div>
       </div>
