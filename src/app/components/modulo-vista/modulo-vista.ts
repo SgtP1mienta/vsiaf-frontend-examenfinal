@@ -25,7 +25,7 @@ export class ModuloVistaComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
   private readonly STORAGE_KEY = 'vsiaf_modulos_data_v1';
-  private readonly API_ACTIVOS = 'https://vsiaf-backend-examenfinal.onrender.com/api/activos';
+  private readonly API_ACTIVOS = '[https://vsiaf-backend-examenfinal.onrender.com/api/activos](https://vsiaf-backend-examenfinal.onrender.com/api/activos)';
   modulo = '';
   mensaje = '';
 
@@ -1181,6 +1181,109 @@ export class ModuloVistaComponent implements OnInit {
   irUltimoActivo(): void { if (this.activos.length > 0) this.cargarActivoEnFormulario(this.activos.length - 1); }
 
   // --- MODAL BUSCAR ---
+  get opcionesGrupoBuscar(): string[] {
+    return Array.from(new Set(this.activos.map(a => a.grupo || a.codcont || '').filter(Boolean)));
+  }
+
+  get opcionesAuxiliarBuscar(): string[] {
+    return Array.from(new Set(this.activos.map(a => a.auxiliar || '').filter(Boolean)));
+  }
+
+  get opcionesOficinaBuscar(): string[] {
+    return Array.from(new Set(this.activos.map(a => a.oficina || '').filter(Boolean)));
+  }
+
+  get opcionesResponsableBuscar(): string[] {
+    return Array.from(new Set(this.activos.map(a => a.responsable || '').filter(Boolean)));
+  }
+
+  get opcionesCodigoBuscar(): string[] {
+    return Array.from(new Set(this.activos.map(a => a.codigo || '').filter(Boolean)));
+  }
+
+  abrirModalBuscar(): void {
+    this.posModalBuscar = { x: 0, y: 0 };
+    this.limpiarFiltrosBuscar();
+    this.mostrarModalBuscar = true;
+  }
+
+  cerrarModalBuscar(): void {
+    this.mostrarModalBuscar = false;
+    this.activoSeleccionadoBuscar = null;
+  }
+
+  limpiarFiltrosBuscar(): void {
+    this.filtroBuscar = {
+      grupo: '',
+      auxiliar: '',
+      oficina: '',
+      responsable: '',
+      codigo: '',
+      costo: '',
+      estado: ''
+    };
+    this.resultadosBuscar = [...this.activos];
+    this.activoSeleccionadoBuscar = this.resultadosBuscar.length > 0 ? this.resultadosBuscar[0] : null;
+  }
+
+  ejecutarBuscar(): void {
+    const f = this.filtroBuscar;
+    this.resultadosBuscar = this.activos.filter(a => {
+      const grupoVal = String(a.grupo || a.codcont || '').toLowerCase();
+      const auxVal = String(a.auxiliar || '').toLowerCase();
+      const ofiVal = String(a.oficina || '').toLowerCase();
+      const respVal = String(a.responsable || '').toLowerCase();
+      const codVal = String(a.codigo || '').toLowerCase();
+      const estVal = String(a.estado || 'ELABORADO').toUpperCase();
+      const costoVal = Number(a.costoInicial ?? a.costo ?? 0);
+
+      if (f.grupo && grupoVal !== f.grupo.toLowerCase()) return false;
+      if (f.auxiliar && auxVal !== f.auxiliar.toLowerCase()) return false;
+      if (f.oficina && ofiVal !== f.oficina.toLowerCase()) return false;
+      if (f.responsable && respVal !== f.responsable.toLowerCase()) return false;
+      if (f.codigo && codVal !== f.codigo.toLowerCase()) return false;
+      if (f.estado && estVal !== f.estado.toUpperCase()) return false;
+      if (f.costo !== '' && f.costo !== null && Number(f.costo) !== costoVal) return false;
+
+      return true;
+    });
+
+    this.activoSeleccionadoBuscar = this.resultadosBuscar.length > 0 ? this.resultadosBuscar[0] : null;
+  }
+
+  seleccionarFilaBuscar(activo: any): void {
+    this.activoSeleccionadoBuscar = activo;
+  }
+
+  aceptarBuscar(): void {
+    if (!this.activoSeleccionadoBuscar) {
+      this.cerrarModalBuscar();
+      return;
+    }
+    const idx = this.activos.findIndex(a => a.codigo === this.activoSeleccionadoBuscar.codigo);
+    if (idx >= 0) {
+      this.cargarActivoEnFormulario(idx);
+      this.modoActivo = 'LECTURA';
+    }
+    this.cerrarModalBuscar();
+  }
+
+  iniciarArrastreBuscar(event: MouseEvent): void {
+    event.preventDefault();
+    const startX = event.clientX - this.posModalBuscar.x;
+    const startY = event.clientY - this.posModalBuscar.y;
+
+    const onMove = (e: MouseEvent) => {
+      this.posModalBuscar = { x: e.clientX - startX, y: e.clientY - startY };
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  }
   abrirBuscarActivo(): void {
     this.limpiarBuscarActivo();
     this.mostrarModalBuscarActivo = true;
@@ -1210,8 +1313,24 @@ export class ModuloVistaComponent implements OnInit {
     if (this.busqSeleccionadoIdx >= 0 && this.resultadosBusqActivo[this.busqSeleccionadoIdx]) {
       this.cargarActivoEnFormulario(this.resultadosBusqActivo[this.busqSeleccionadoIdx].idx);
     }
-    this.mostrarModalBuscarActivo = false;
-  }
+    this.mostrarModalBuscarActivo = false; }
+    // ===== MODAL BUSCAR ACTIVO (SELECCION DE CRITERIO) =====
+  mostrarModalBuscar = false;
+  posModalBuscar = { x: 0, y: 0 };
+
+  filtroBuscar = {
+    grupo: '',
+    auxiliar: '',
+    oficina: '',
+    responsable: '',
+    codigo: '',
+    costo: '',
+    estado: ''
+  };
+
+  resultadosBuscar: any[] = [];
+  activoSeleccionadoBuscar: any = null;
+ 
 // 2. GRUPOS Y AUXILIARES (Catálogo oficial vSIAF - D.S. 24051)
   gruposContables: {
     codigo: number;

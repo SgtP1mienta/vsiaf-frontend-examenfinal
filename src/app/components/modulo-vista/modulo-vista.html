@@ -661,7 +661,7 @@
         <button type="button" class="vsiaf-btn" (click)="modificarActivo()" [disabled]="estaEditandoActivo || activoIdx < 0 || formActivo.estadoRegistro === 'BAJA'">Modificar</button>
         <button type="button" class="vsiaf-btn" (click)="duplicarActivo()" [disabled]="estaEditandoActivo || activoIdx < 0">Duplicar</button>
         <button type="button" class="vsiaf-btn" (click)="transferirActivo()" [disabled]="estaEditandoActivo || activoIdx < 0 || formActivo.estadoRegistro === 'BAJA'">Transferir</button>
-        <button type="button" class="vsiaf-btn" (click)="abrirBuscarActivo()" [disabled]="estaEditandoActivo">Buscar</button>
+        <button type="button" class="vsiaf-btn" (click)="abrirModalBuscar()" [disabled]="estaEditandoActivo">Buscar</button>
         <button type="button" class="vsiaf-btn" (click)="eliminarActivoActual()" [disabled]="estaEditandoActivo || activoIdx < 0 || formActivo.estadoRegistro !== 'ELABORADO'">Eliminar</button>
         <button type="button" class="vsiaf-btn" (click)="cancelarActivo()" [disabled]="!estaEditandoActivo">Cancel</button>
         <button type="button" class="vsiaf-btn" (click)="salirModulo()" style="margin-top: auto;">Salir</button>
@@ -669,59 +669,164 @@
     </div>
   </div>
 
-  <!-- MODAL BUSCAR ACTIVO -->
-  <div *ngIf="mostrarModalBuscarActivo" style="position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 9999;">
-    <div class="vsiaf-window" style="width: 720px; max-width: 95vw; margin: 0;">
-      <div class="vsiaf-window-title"><span>SELECCIÓN DE CRITERIO DE BÚSQUEDA</span></div>
-      <div class="vsiaf-window-body">
-        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
-          <select [(ngModel)]="filtroBusqActivo.grupoCodigo" style="width: 150px;">
-            <option value="">Grupo (Todos)</option>
-            <option *ngFor="let g of gruposContables" [value]="g.codigo">{{ g.codigo }} - {{ g.nombre }}</option>
-          </select>
-          <select [(ngModel)]="filtroBusqActivo.oficinaCodigo" style="width: 140px;">
-            <option value="">Oficina (Todas)</option>
-            <option *ngFor="let o of oficinas" [value]="o.codigo">{{ o.nombre }}</option>
-          </select>
-          <input [(ngModel)]="filtroBusqActivo.codigo" placeholder="Código..." style="width: 110px;" />
-          <input type="number" [(ngModel)]="filtroBusqActivo.costo" placeholder="Costo..." style="width: 90px;" />
-          <select [(ngModel)]="filtroBusqActivo.estadoRegistro" style="width: 110px;">
-            <option value="">Estado (Todos)</option>
-            <option value="ELABORADO">ELABORADO</option>
-            <option value="APROBADO">APROBADO</option>
-            <option value="BAJA">BAJA</option>
-          </select>
-          <button type="button" class="vsiaf-btn" (click)="ejecutarBuscarActivo()">Buscar</button>
-          <button type="button" class="vsiaf-btn" (click)="limpiarBuscarActivo()">Limpiar</button>
+  <!-- MODAL BUSCAR ACTIVO (SELECCION DE CRITERIO vSIAF) -->
+  <div
+    *ngIf="mostrarModalBuscar"
+    style="position: fixed; inset: 0; background: rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center; z-index: 1200;"
+  >
+    <div
+      [style.transform]="'translate(' + posModalBuscar.x + 'px, ' + posModalBuscar.y + 'px)'"
+      style="width: 780px; max-width: 95vw; background: #f0f4f8; border: 2px solid #4a7ebb; box-shadow: 0 8px 24px rgba(0,0,0,0.35); font-family: Tahoma, Arial, sans-serif; font-size: 11px; color: #111;"
+    >
+      <!-- Barra de título arrastrable -->
+      <div
+        (mousedown)="iniciarArrastreBuscar($event)"
+        style="background: linear-gradient(to bottom, #6ca0dc, #3b6ea5); color: #fff; padding: 5px 8px; display: flex; justify-content: space-between; align-items: center; cursor: move; user-select: none; font-weight: bold;"
+      >
+        <span>Seleccion de criterio</span>
+        <button
+          type="button"
+          (click)="cerrarModalBuscar()"
+          style="background: #d9534f; color: #fff; border: 1px solid #fff; width: 20px; height: 18px; line-height: 14px; cursor: pointer; font-weight: bold;"
+        >
+          X
+        </button>
+      </div>
+
+      <div style="padding: 10px 12px;">
+        <!-- Subtítulo -->
+        <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-weight: bold; color: #1b3f6b;">
+          <span style="font-size: 15px;">🔍</span>
+          <span>SELECCION DE CRITERIO DE BUSQUEDA</span>
         </div>
 
-        <table class="vsiaf-table">
-          <thead>
-            <tr>
-              <th>CÓDIGO</th>
-              <th>DESCRIPCIÓN</th>
-              <th>GRUPO</th>
-              <th>COSTO INICIAL</th>
-              <th>ESTADO</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let item of resultadosBusqActivo; let i = index" [class.selected]="i === busqSeleccionadoIdx" (click)="busqSeleccionadoIdx = i">
-              <td>{{ item.activo.codigo }}</td>
-              <td>{{ item.activo.descripcion }}</td>
-              <td>{{ item.activo.grupoCodigo }}</td>
-              <td style="text-align: right;">{{ item.activo.costoInicial | number:'1.2-2' }}</td>
-              <td>{{ item.activo.estadoRegistro }}</td>
-            </tr>
-            <tr *ngIf="resultadosBusqActivo.length === 0">
-              <td colspan="5" style="text-align: center; padding: 10px;">No se encontraron activos con esos criterios.</td>
-            </tr>
-          </tbody>
-        </table>
+        <!-- Barra de 7 criterios -->
+        <div style="display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.1fr 1fr 0.7fr 1fr; gap: 4px; align-items: stretch;">
+          <div style="background: #1b4f8a; color: #fff; padding: 4px; font-weight: bold; text-align: center;">Grupo Contable</div>
+          <div style="background: #1b4f8a; color: #fff; padding: 4px; font-weight: bold; text-align: center;">Auxiliar</div>
+          <div style="background: #1b4f8a; color: #fff; padding: 4px; font-weight: bold; text-align: center;">Oficina</div>
+          <div style="background: #1b4f8a; color: #fff; padding: 4px; font-weight: bold; text-align: center;">Responsable</div>
+          <div style="background: #1b4f8a; color: #fff; padding: 4px; font-weight: bold; text-align: center;">Código</div>
+          <div style="background: #1b4f8a; color: #fff; padding: 4px; font-weight: bold; text-align: center;">Costo</div>
+          <div style="background: #1b4f8a; color: #fff; padding: 4px; font-weight: bold; text-align: center;">Estado Registro</div>
 
-        <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px;">
-          <button type="button" class="vsiaf-btn" (click)="aceptarBuscarActivo()">Aceptar</button>
-          <button type="button" class="vsiaf-btn" (click)="mostrarModalBuscarActivo = false">Salir</button>
+          <select [(ngModel)]="filtroBuscar.grupo" style="width: 100%; height: 22px; font-size: 11px;">
+            <option value=""></option>
+            <option *ngFor="let g of opcionesGrupoBuscar" [value]="g">{{ g }}</option>
+          </select>
+
+          <select [(ngModel)]="filtroBuscar.auxiliar" style="width: 100%; height: 22px; font-size: 11px;">
+            <option value=""></option>
+            <option *ngFor="let aux of opcionesAuxiliarBuscar" [value]="aux">{{ aux }}</option>
+          </select>
+
+          <select [(ngModel)]="filtroBuscar.oficina" style="width: 100%; height: 22px; font-size: 11px;">
+            <option value=""></option>
+            <option *ngFor="let o of opcionesOficinaBuscar" [value]="o">{{ o }}</option>
+          </select>
+
+          <select [(ngModel)]="filtroBuscar.responsable" style="width: 100%; height: 22px; font-size: 11px;">
+            <option value=""></option>
+            <option *ngFor="let r of opcionesResponsableBuscar" [value]="r">{{ r }}</option>
+          </select>
+
+          <select [(ngModel)]="filtroBuscar.codigo" style="width: 100%; height: 22px; font-size: 11px;">
+            <option value=""></option>
+            <option *ngFor="let c of opcionesCodigoBuscar" [value]="c">{{ c }}</option>
+          </select>
+
+          <input
+            type="number"
+            [(ngModel)]="filtroBuscar.costo"
+            (keydown.enter)="ejecutarBuscar()"
+            style="width: 100%; height: 22px; font-size: 11px; box-sizing: border-box;"
+          />
+
+          <select [(ngModel)]="filtroBuscar.estado" style="width: 100%; height: 22px; font-size: 11px;">
+            <option value=""></option>
+            <option value="ELABORADO">ELABORADO</option>
+            <option value="APROBADO">APROBADO</option>
+          </select>
+        </div>
+
+        <!-- Botones Limpiar y Buscar -->
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin: 10px 0 6px 0;">
+          <button
+            type="button"
+            (click)="limpiarFiltrosBuscar()"
+            style="padding: 4px 12px; cursor: pointer; background: #e7eef6; border: 1px solid #7f9db9; display: flex; flex-direction: column; align-items: center; min-width: 66px;"
+          >
+            <span style="font-size: 14px;">🧹</span>
+            <span>Limpiar</span>
+          </button>
+          <button
+            type="button"
+            (click)="ejecutarBuscar()"
+            style="padding: 4px 12px; cursor: pointer; background: #e7eef6; border: 1px solid #7f9db9; display: flex; flex-direction: column; align-items: center; min-width: 66px;"
+          >
+            <span style="font-size: 14px;">🔍</span>
+            <span>Buscar</span>
+          </button>
+        </div>
+
+        <!-- Tabla REGISTROS ENCONTRADOS -->
+        <div style="font-weight: bold; margin-bottom: 4px; color: #1b3f6b;">REGISTROS ENCONTRADOS</div>
+        <div style="border: 1px solid #7f9db9; background: #fff; height: 185px; overflow: auto;">
+          <table style="width: 100%; border-collapse: collapse; min-width: 740px; font-size: 11px;">
+            <thead>
+              <tr style="background: #d9e4f1; position: sticky; top: 0;">
+                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: left;">UNIDAD</th>
+                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: left;">CODIGO</th>
+                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: left;">CODCONT</th>
+                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: left;">AUXILIAR</th>
+                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: right;">VIDA_UTIL</th>
+                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: left;">OFICINA</th>
+                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: left;">RESPONSABLE</th>
+                <th style="border: 1px solid #b5c7de; padding: 3px 6px; text-align: left;">DESCRIPCION</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                *ngFor="let item of resultadosBuscar"
+                (click)="seleccionarFilaBuscar(item)"
+                (dblclick)="seleccionarFilaBuscar(item); aceptarBuscar()"
+                [style.background]="activoSeleccionadoBuscar?.codigo === item.codigo ? '#cce0ff' : '#fff'"
+                style="cursor: pointer;"
+              >
+                <td style="border: 1px solid #d0d7e5; padding: 3px 6px;">{{ item.unidad || 'CONSTPOT' }}</td>
+                <td style="border: 1px solid #d0d7e5; padding: 3px 6px;">{{ item.codigo }}</td>
+                <td style="border: 1px solid #d0d7e5; padding: 3px 6px;">{{ item.grupo || item.grupoCodigo || item.codcont }}</td>
+                <td style="border: 1px solid #d0d7e5; padding: 3px 6px;">{{ item.auxiliar || item.auxiliarCodigo }}</td>
+                <td style="border: 1px solid #d0d7e5; padding: 3px 6px; text-align: right;">{{ item.vidaUtil ?? item.vidaAnios ?? 40 | number:'1.2-2' }}</td>
+                <td style="border: 1px solid #d0d7e5; padding: 3px 6px;">{{ item.oficina || item.oficinaCodigo }}</td>
+                <td style="border: 1px solid #d0d7e5; padding: 3px 6px;">{{ item.responsable || item.responsableCodigo }}</td>
+                <td style="border: 1px solid #d0d7e5; padding: 3px 6px;">{{ item.descripcion }}</td>
+              </tr>
+              <tr *ngIf="resultadosBuscar.length === 0">
+                <td colspan="8" style="text-align: center; padding: 20px; color: #666;">
+                  No se encontraron registros con los criterios seleccionados.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Botones inferiores Aceptar / Salir -->
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
+          <button
+            type="button"
+            (click)="aceptarBuscar()"
+            style="padding: 5px 22px; cursor: pointer; background: #e7eef6; border: 1px solid #7f9db9; font-weight: bold;"
+          >
+            Aceptar
+          </button>
+          <button
+            type="button"
+            (click)="cerrarModalBuscar()"
+            style="padding: 5px 22px; cursor: pointer; background: #e7eef6; border: 1px solid #7f9db9;"
+          >
+            Salir
+          </button>
         </div>
       </div>
     </div>
