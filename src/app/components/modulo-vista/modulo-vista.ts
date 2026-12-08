@@ -1203,7 +1203,15 @@ export class ModuloVistaComponent implements OnInit {
 
   obtenerNombreAuxiliar(activo: any): string {
     if (activo.auxiliarNombre || activo.auxiliar) return String(activo.auxiliarNombre || activo.auxiliar);
-    return String(activo.auxiliarCodigo ?? '');
+    const listaAux = [
+      ...((this as any).auxiliares || []),
+      ...(this.gruposContables || []).flatMap((g: any) => g.auxiliares || [])
+    ];
+    const aux = listaAux.find((a: any) =>
+      String(a.codigo) === String(activo.auxiliarCodigo) &&
+      (!a.grupoCodigo || String(a.grupoCodigo) === String(activo.grupoCodigo))
+    );
+    return aux ? String(aux.nombre) : String(activo.auxiliarCodigo ?? '');
   }
 
   obtenerNombreOficina(activo: any): string {
@@ -1214,7 +1222,15 @@ export class ModuloVistaComponent implements OnInit {
 
   obtenerNombreResponsable(activo: any): string {
     if (activo.responsableNombre || activo.responsable) return String(activo.responsableNombre || activo.responsable);
-    return String(activo.responsableCodigo ?? '');
+    const listaResp = [
+      ...((this as any).responsables || []),
+      ...(this.oficinas || []).flatMap((o: any) => o.responsables || [])
+    ];
+    const r = listaResp.find((x: any) =>
+      String(x.codigo) === String(activo.responsableCodigo) &&
+      (!x.oficinaCodigo || String(x.oficinaCodigo) === String(activo.oficinaCodigo))
+    );
+    return r ? String(r.nombre) : String(activo.responsableCodigo ?? '');
   }
 
   get opcionesGrupoBuscar(): string[] {
@@ -1224,7 +1240,13 @@ export class ModuloVistaComponent implements OnInit {
   }
 
   get opcionesAuxiliarBuscar(): string[] {
-    return Array.from(new Set(this.activos.map(a => this.obtenerNombreAuxiliar(a)).filter(Boolean)));
+    const listaAux = [
+      ...((this as any).auxiliares || []),
+      ...(this.gruposContables || []).flatMap((g: any) => g.auxiliares || [])
+    ];
+    const delCatalogo = listaAux.map((a: any) => String(a.nombre || '').trim());
+    const deActivos = this.activos.map(a => this.obtenerNombreAuxiliar(a).trim());
+    return Array.from(new Set([...delCatalogo, ...deActivos].filter(Boolean)));
   }
 
   get opcionesOficinaBuscar(): string[] {
@@ -1234,7 +1256,13 @@ export class ModuloVistaComponent implements OnInit {
   }
 
   get opcionesResponsableBuscar(): string[] {
-    return Array.from(new Set(this.activos.map(a => this.obtenerNombreResponsable(a)).filter(Boolean)));
+    const listaResp = [
+      ...((this as any).responsables || []),
+      ...(this.oficinas || []).flatMap((o: any) => o.responsables || [])
+    ];
+    const delCatalogo = listaResp.map((r: any) => String(r.nombre || '').trim());
+    const deActivos = this.activos.map(a => this.obtenerNombreResponsable(a).trim());
+    return Array.from(new Set([...delCatalogo, ...deActivos].filter(Boolean)));
   }
 
   get opcionesCodigoBuscar(): string[] {
@@ -1328,7 +1356,8 @@ export class ModuloVistaComponent implements OnInit {
 
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
-  }  
+  }
+
   abrirBuscarActivo(): void {
     this.limpiarBuscarActivo();
     this.mostrarModalBuscarActivo = true;
@@ -1358,8 +1387,10 @@ export class ModuloVistaComponent implements OnInit {
     if (this.busqSeleccionadoIdx >= 0 && this.resultadosBusqActivo[this.busqSeleccionadoIdx]) {
       this.cargarActivoEnFormulario(this.resultadosBusqActivo[this.busqSeleccionadoIdx].idx);
     }
-    this.mostrarModalBuscarActivo = false; }
-    // ===== MODAL BUSCAR ACTIVO (SELECCION DE CRITERIO) =====
+    this.mostrarModalBuscarActivo = false;
+  }
+
+  // ===== MODAL BUSCAR ACTIVO (SELECCION DE CRITERIO) =====
   mostrarModalBuscar = false;
   posModalBuscar = { x: 0, y: 0 };
 
