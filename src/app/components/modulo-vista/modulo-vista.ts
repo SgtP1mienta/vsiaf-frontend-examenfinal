@@ -177,6 +177,21 @@ export class ModuloVistaComponent implements OnInit {
     activo.responsableCodigo = Number(destino.nuevoResponsableCodigo);
 
     this.guardarDatos();
+
+    // Persistir transferencia en el backend (Render / PostgreSQL)
+    const identificador = activo.id ?? activo.codigo;
+    this.http.put(`${this.API_ACTIVOS}/${encodeURIComponent(identificador)}`, activo).subscribe({
+      next: (resp: any) => {
+        if (resp) {
+          Object.assign(activo, resp);
+          this.guardarDatos();
+        }
+      },
+      error: (err) => {
+        console.error('Error al actualizar transferencia en el backend:', err);
+      }
+    });
+
     this.mensaje = `Activo "${activo.codigo}" transferido correctamente.`;
     this.mostrarAviso(this.mensaje, 'Transferencia Exitosa');
     return true;
