@@ -1204,7 +1204,9 @@ export class ModuloVistaComponent implements OnInit {
   }
 
   get opcionesGrupoBuscar(): string[] {
-    return Array.from(new Set(this.activos.map(a => this.obtenerNombreGrupo(a)).filter(Boolean)));
+    const delCatalogo = (this.gruposContables || []).map((g: any) => String(g.nombre || '').trim());
+    const deActivos = this.activos.map(a => this.obtenerNombreGrupo(a).trim());
+    return Array.from(new Set([...delCatalogo, ...deActivos].filter(Boolean)));
   }
 
   get opcionesAuxiliarBuscar(): string[] {
@@ -1212,7 +1214,9 @@ export class ModuloVistaComponent implements OnInit {
   }
 
   get opcionesOficinaBuscar(): string[] {
-    return Array.from(new Set(this.activos.map(a => this.obtenerNombreOficina(a)).filter(Boolean)));
+    const delCatalogo = (this.oficinas || []).map((o: any) => String(o.nombre || '').trim());
+    const deActivos = this.activos.map(a => this.obtenerNombreOficina(a).trim());
+    return Array.from(new Set([...delCatalogo, ...deActivos].filter(Boolean)));
   }
 
   get opcionesResponsableBuscar(): string[] {
