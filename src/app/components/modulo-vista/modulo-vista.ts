@@ -25,8 +25,7 @@ export class ModuloVistaComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
   private readonly STORAGE_KEY = 'vsiaf_modulos_data_v1';
-  private readonly API_ACTIVOS = 'http://localhost:8081/api/activos';
-
+  private readonly API_ACTIVOS = 'https://vsiaf-backend-examenfinal.onrender.com/api/activos';
   modulo = '';
   mensaje = '';
 
